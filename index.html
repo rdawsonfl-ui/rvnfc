@@ -507,7 +507,7 @@ function renderLanding(mode){
     </div>
     <div style="text-align:center;margin:26px 0 6px"><button class="btn" onclick="renderLanding('signup')">Start free</button></div>
   </div>
-  <div class="lp-foot">Questions? <a href="mailto:info@leadsnfc.com" style="font-weight:700">info@leadsnfc.com</a><br>© ${new Date().getFullYear()} RVNFC · Part of the NFCSales family</div>`;
+  <div class="lp-foot">Questions? <a href="mailto:info@rvnfc.com" style="font-weight:700">info@rvnfc.com</a><br>© ${new Date().getFullYear()} RVNFC · Part of the NFCSales family</div>`;
 }
 function authHtml(mode){
   const su = mode === 'signup';
@@ -516,7 +516,7 @@ function authHtml(mode){
     <label class="f">Email</label><input id="aEmail" class="i" type="email" autocomplete="email" autocapitalize="off">
     <label class="f">Password</label><input id="aPass" class="i" type="password" autocomplete="${su ? 'new-password' : 'current-password'}">
     <button id="aBtn" class="btn block" style="margin-top:16px" onclick="doAuth('${mode}')">${su ? 'Create account' : 'Log in'}</button>
-    <div class="small muted" style="margin-top:12px;text-align:center">Questions? <a href="mailto:info@leadsnfc.com">info@leadsnfc.com</a></div>
+    <div class="small muted" style="margin-top:12px;text-align:center">Questions? <a href="mailto:info@rvnfc.com">info@rvnfc.com</a></div>
     <div class="small muted" style="margin-top:8px;text-align:center">${su
       ? 'Have an account? <a href="#" onclick="renderLanding(\'login\');return false">Log in</a>'
       : 'New here? <a href="#" onclick="renderLanding(\'signup\');return false">Create an account</a> · <a href="#" onclick="doReset();return false">Forgot password</a>'}</div>
@@ -904,7 +904,7 @@ function bizFields(b){
 function settingsHtml(){
   return `<div class="card"><div style="font-weight:800;font-size:17px">Your business</div>${bizFields(BIZ)}
     <button class="btn" style="margin-top:16px" onclick="bizSave()">Save</button></div>
-    <div class="card small muted" style="text-align:center">Need help? Email <a href="mailto:info@leadsnfc.com" style="font-weight:700">info@leadsnfc.com</a></div>
+    <div class="card small muted" style="text-align:center">Need help? Email <a href="mailto:info@rvnfc.com" style="font-weight:700">info@rvnfc.com</a></div>
     <div class="card row"><div class="grow small muted">Signed in as ${esc(ME.email)}</div>
       <button class="btn sm ghost" onclick="signOut()">Sign out</button></div>`;
 }
