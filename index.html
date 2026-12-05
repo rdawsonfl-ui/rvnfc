@@ -1,0 +1,1012 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>RVNFC — Tap. Text. Follow up.</title>
+<meta name="description" content="RVNFC turns RV show and lot visitors into text-ready leads. Visitors tap a stand with their phone, pick what they want, leave their number. No app, no forms.">
+<meta name="theme-color" content="#E06030">
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<meta name="apple-mobile-web-app-title" content="RVNFC">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<style>
+  :root{
+    --orange:#E06030; --orange-d:#C44F22; --navy:#1A2238; --green:#1F9D63; --red:#B3261E;
+    --bg:#F4F6F8; --card:#fff; --muted:#5B6470; --border:#E2E5EA;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--navy);font-family:'DM Sans',-apple-system,Segoe UI,Roboto,Arial,sans-serif;-webkit-text-size-adjust:100%}
+  a{color:var(--orange)}
+  button{font-family:inherit}
+  .wrap{max-width:560px;margin:0 auto;padding:0 16px}
+  .wide{max-width:900px;margin:0 auto;padding:0 16px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--orange);color:#fff;border:0;border-radius:8px;padding:13px 18px;font-size:16px;font-weight:700;cursor:pointer;text-decoration:none}
+  .btn:active{background:var(--orange-d)}
+  .btn[disabled]{opacity:.6;cursor:default}
+  .btn.green{background:var(--green)}
+  .btn.ghost{background:#fff;color:var(--navy);border:1.5px solid rgba(26,34,56,.2)}
+  .btn.sm{padding:8px 12px;font-size:14px}
+  .btn.block{width:100%}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:12px}
+  .muted{color:var(--muted)}
+  .small{font-size:13px}
+  label.f{display:block;font-size:13px;font-weight:700;margin:12px 0 5px}
+  input.i,select.i,textarea.i{width:100%;padding:12px;font-size:16px;border:1.5px solid rgba(26,34,56,.22);border-radius:8px;font-family:inherit;background:#fff;color:var(--navy)}
+  textarea.i{min-height:80px;resize:vertical}
+  .chip{display:inline-flex;align-items:center;padding:9px 14px;border-radius:20px;border:1.5px solid rgba(26,34,56,.22);background:#fff;font-size:15px;font-weight:600;margin:4px;cursor:pointer;user-select:none}
+  .chip.on{background:var(--navy);border-color:var(--navy);color:#fff}
+  .tag{display:inline-block;font-size:12px;font-weight:600;padding:3px 9px;border-radius:10px;background:#EEF0F4;margin:2px 4px 2px 0}
+  .tag.o{background:#FCE9E1;color:var(--orange-d)}
+  .tag.g{background:#E2F4EB;color:#167A4C}
+  .topbar{background:#fff;border-bottom:1px solid var(--border);position:sticky;top:0;z-index:5}
+  .topbar .wide{display:flex;align-items:center;justify-content:space-between;height:56px}
+  .logo{font-weight:800;font-size:20px;letter-spacing:-.3px;text-decoration:none;color:var(--navy)}
+  .logo b{color:var(--orange)}
+  .tabs{display:flex;gap:4px;overflow-x:auto;padding:10px 0;-webkit-overflow-scrolling:touch}
+  .tabs button{flex:none;border:0;background:none;padding:9px 14px;border-radius:20px;font-size:15px;font-weight:700;color:var(--muted);cursor:pointer}
+  .tabs button.on{background:var(--navy);color:#fff}
+  .row{display:flex;gap:10px;align-items:center}
+  .grow{flex:1;min-width:0}
+  .stat{flex:1;background:#fff;border:1px solid var(--border);border-radius:10px;padding:12px;text-align:center}
+  .stat b{display:block;font-size:24px}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:12px 18px;border-radius:10px;font-weight:600;z-index:99;max-width:90vw;box-shadow:0 6px 20px rgba(0,0,0,.2)}
+  .toast.err{background:var(--red)}
+  .hide{display:none!important}
+  h1,h2,h3{margin:0}
+  /* stand page */
+  .st-head{background:#fff;padding:18px 16px 14px;text-align:center;border-bottom:1px solid var(--border)}
+  .st-photo{width:100%;max-height:300px;object-fit:cover;border-radius:12px;display:block;margin:14px 0 4px}
+
+  /* ---------- Landing (same layout idea as ForSaleNFC: phone mockup on top) ---------- */
+  .lp-hero{max-width:1100px;margin:0 auto;padding:18px 18px 10px;display:flex;flex-direction:column;align-items:center;gap:18px}
+  .lp-h1{font-size:30px;line-height:1.06;font-weight:800;letter-spacing:-.8px;margin:0;text-align:center}
+  .lp-sub{font-size:16px;color:#3a3f4b;margin:8px 0 0;line-height:1.45;text-align:center}
+  .lp-phone{width:100%;max-width:340px;background:#0f1115;border-radius:34px;padding:7px;box-shadow:0 18px 40px rgba(0,0,0,.22)}
+  .lp-screen{background:var(--bg);border-radius:28px;overflow:hidden;position:relative;pointer-events:none;user-select:none}
+  .lp-notch{position:absolute;top:8px;left:50%;transform:translateX(-50%);width:74px;height:17px;background:#0f1115;border-radius:10px;z-index:2}
+  .lp-status{display:flex;justify-content:space-between;padding:8px 18px 2px;font-size:10px;font-weight:700;background:#fff}
+  .m-head{background:#fff;text-align:center;padding:8px 10px 10px;border-bottom:1px solid var(--border)}
+  .m-co{font-size:15px;font-weight:800}
+  .m-rep{font-size:10.5px;color:var(--muted)}
+  .m-btns{display:flex;gap:6px;justify-content:center;margin-top:7px}
+  .m-btn{background:var(--orange);color:#fff;font-size:11px;font-weight:700;border-radius:6px;padding:6px 0;width:88px;text-align:center}
+  .m-body{padding:8px 10px 12px}
+  .m-photo{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:9px;display:block;background:#dfe6ee}
+  .m-title{font-size:14px;font-weight:800;text-align:center;margin-top:7px;line-height:1.2}
+  .m-st{font-size:10px;color:var(--muted);text-align:center;margin-top:2px}
+  .m-card{background:#fff;border:1px solid var(--border);border-radius:9px;padding:9px;margin-top:8px}
+  .m-hl{font-size:12px;font-weight:800;text-align:center}
+  .m-chips{text-align:center;margin-top:5px}
+  .m-chip{display:inline-block;font-size:10px;font-weight:700;border:1.2px solid rgba(26,34,56,.22);border-radius:12px;padding:4px 8px;margin:2px}
+  .m-chip.on{background:var(--navy);border-color:var(--navy);color:#fff}
+  .m-lbl{font-size:9px;font-weight:700;margin:6px 0 3px}
+  .m-in{border:1.2px solid rgba(26,34,56,.25);border-radius:6px;padding:6px 7px;font-size:11px}
+  .m-give{font-size:10px;font-weight:700;margin-top:6px;display:flex;gap:5px;align-items:center}
+  .m-give i{width:12px;height:12px;border-radius:3px;background:var(--orange);display:inline-block;flex:none}
+  .m-go{background:var(--green);color:#fff;font-size:12px;font-weight:800;text-align:center;border-radius:7px;padding:8px 0;margin-top:8px}
+  .lp-ctas{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+  .lp-bullets{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 18px;margin-top:2px}
+  .lp-bullet{font-size:14px;font-weight:600;color:#2a2e38}
+  .lp-bullet b{color:var(--green)}
+  .lp-sec{max-width:900px;margin:0 auto;padding:6px 18px}
+  .lp-sec h2{font-size:22px;letter-spacing:-.4px;margin:22px 0 10px;text-align:center}
+  .lp-grid{display:grid;grid-template-columns:1fr;gap:12px}
+  .lp-feat{background:#fff;border:1px solid var(--border);border-radius:12px;padding:14px}
+  .lp-feat b{display:block;font-size:16px;margin-bottom:4px}
+  .lp-feat span{color:var(--muted);font-size:14.5px;line-height:1.45}
+  .lp-who{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+  .lp-foot{text-align:center;color:var(--muted);font-size:12.5px;padding:26px 18px 34px}
+  @media(min-width:760px){.lp-grid{grid-template-columns:1fr 1fr}}
+  @media(min-width:900px){
+    .lp-hero{display:grid;grid-template-columns:auto 1fr;column-gap:70px;align-items:center;padding-top:34px}
+    .lp-phone{zoom:1.3}
+    .lp-h1,.lp-sub{text-align:left}.lp-h1{font-size:44px}
+    .lp-ctas,.lp-bullets{justify-content:flex-start}
+  }
+
+  /* unit details on the stand page */
+  .st-gal{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;margin:14px -16px 4px;padding:0 16px;-webkit-overflow-scrolling:touch}
+  .st-gal img{flex:none;width:100%;max-height:300px;aspect-ratio:16/10;object-fit:cover;border-radius:12px;scroll-snap-align:center}
+  .st-gal.multi img{width:88%}
+  .st-dots{text-align:center;font-size:12px;color:var(--muted)}
+  .st-price{text-align:center;margin-top:8px}
+  .st-price b{font-size:26px;color:var(--green)}
+  .st-price s{color:var(--muted);margin-left:8px;font-size:16px}
+  .st-specs{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--border);border:1px solid var(--border);border-radius:10px;overflow:hidden;margin-top:12px}
+  .st-specs div{background:#fff;padding:9px 11px}
+  .st-specs span{display:block;font-size:11.5px;color:var(--muted);font-weight:600}
+  .st-specs b{font-size:15px}
+  .st-feat{margin:10px 0 0;padding:0;list-style:none}
+  .st-feat li{padding:5px 0 5px 24px;position:relative;line-height:1.35}
+  .st-feat li:before{content:'✓';position:absolute;left:4px;color:var(--green);font-weight:800}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast" class="toast hide"></div>
+
+<script>
+/* ===================================================================
+   RVNFC v1 (Dec 5 2026) — RV clone of LeadsNFC, single-file app.
+   Shares the LeadsNFC backend (same leads_ tables and RPCs).
+   Backend: CarsNFC Supabase project, tables prefixed leads_ (see
+   docs/2026-12-04-leadsnfc-schema.sql). Built to split off later.
+   Routes:  ?s=TOKEN  public stand page (what a tap opens)
+            (none)    landing / login / dashboard
+   =================================================================== */
+const SB_URL = 'https://ogyqghrcybkwxxxevdlz.supabase.co';
+const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9neXFnaHJjeWJrd3h4eGV2ZGx6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg4MjEwMDMsImV4cCI6MjA5NDM5NzAwM30.xd1cxE1HOTqxI_b_-Pj6OWKI3uhtnI_L9DI9e9fvJsg';
+const db = supabase.createClient(SB_URL, SB_KEY, { auth: { storageKey: 'rvnfc-auth' } });
+const $ = id => document.getElementById(id);
+const Q = new URLSearchParams(location.search);
+const APP = $('app');
+
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function toast(msg, err){ const t = $('toast'); t.textContent = msg; t.className = 'toast' + (err ? ' err' : ''); clearTimeout(toast._t); toast._t = setTimeout(() => t.className = 'toast hide', 3200); }
+function digits(s){ let d = String(s||'').replace(/\D/g,''); if(d.length === 11 && d[0] === '1') d = d.slice(1); return d; }
+function prettyPhone(s){ const d = digits(s); return d.length === 10 ? `(${d.slice(0,3)}) ${d.slice(3,6)}-${d.slice(6)}` : String(s||''); }
+function isIOS(){ return /iPad|iPhone|iPod/.test(navigator.userAgent||'') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+function smsHref(phone, body){ return 'sms:+1' + digits(phone) + (body ? (isIOS() ? '&' : '?') + 'body=' + encodeURIComponent(body) : ''); }
+function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+function lsSet(k, v){ try{ localStorage.setItem(k, v); }catch(e){} }
+function standUrl(token){ return location.origin + '/?s=' + encodeURIComponent(token); }
+function fmtWhen(ts){ const d = new Date(ts); return d.toLocaleDateString(undefined,{month:'short',day:'numeric'}) + ' ' + d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}); }
+
+/* ================= PUBLIC STAND PAGE (?s=TOKEN) ================= */
+let ST = null;           // stand data
+let ST_PICKS = new Set();
+const PREVIEW = Q.get('preview') === '1';
+
+async function loadStand(token){
+  APP.innerHTML = '<div class="wrap" style="padding:60px 16px;text-align:center" class="muted">Loading…</div>';
+  let d = null;
+  try{ const { data, error } = await db.rpc('leads_get_stand', { p_token: token, p_log: !PREVIEW && Q.get('v') !== 'l' }); if(!error) d = data; }catch(e){}
+  if(!d){
+    APP.innerHTML = `<div class="wrap" style="padding:70px 16px;text-align:center"><div class="logo" style="font-size:24px">RV<b>NFC</b></div>
+      <p class="muted" style="margin-top:14px">This stand isn’t set up yet.</p></div>`;
+    return;
+  }
+  ST = d;
+  try{ lsSet('lnfc_last', JSON.stringify({ t: d.token, title: d.title || '' })); }catch(e){}
+  renderStand();
+  flushQueue();
+}
+
+function renderStand(){
+  const d = ST;
+  const done = !PREVIEW && lsGet('lnfc_done_' + d.token);
+  const tel = digits(d.phone);
+  const who = d.rep_name || d.company || 'We';
+  APP.innerHTML = `
+  <div class="st-head">
+    <div style="font-size:21px;font-weight:800">${esc(d.company || 'Welcome')}</div>
+    ${d.rep_name ? `<div class="muted" style="font-size:14px;margin-top:2px">${esc(d.rep_name)}</div>` : ''}
+    ${tel.length === 10 ? `<div class="row" style="justify-content:center;margin-top:12px">
+      <a class="btn sm" style="min-width:120px" href="tel:+1${tel}">📞 Call</a>
+      <a class="btn sm" style="min-width:120px" href="${smsHref(tel)}">💬 Text</a></div>` : ''}
+  </div>
+  <div class="wrap" style="padding-top:6px;padding-bottom:40px">
+    ${PREVIEW ? '<div class="tag o" style="margin-top:10px">Preview: taps and sign-ups are not saved</div>' : ''}
+    ${unitHtml(d)}
+    ${d.video_url ? videoHtml(d.video_url) : ''}
+    <div id="saveBox">${saveBoxHtml()}</div>
+    <button class="btn ghost block" style="margin-top:8px" onclick="shareStand()">📤 Send to my spouse / a friend</button>
+    ${d.link_url ? `<a class="btn ghost block" style="margin-top:12px" href="${esc(d.link_url)}" target="_blank" rel="noopener">See full details →</a>` : ''}
+
+    <div class="card" style="margin-top:16px" id="stForm">
+      ${done ? doneHtml(who) : `
+      <div style="font-size:18px;font-weight:800;text-align:center">${esc(d.headline)}</div>
+      ${(d.interests||[]).length ? `<div class="muted small" style="text-align:center;margin:10px 0 4px">Tap what you’d like to know</div>
+        <div style="text-align:center">${d.interests.map((x,i)=>`<span class="chip" data-i="${i}" onclick="stPick(this)">${esc(x)}</span>`).join('')}</div>` : ''}
+      <label class="f">Your cell number</label>
+      <input id="stPhone" class="i" type="tel" inputmode="tel" autocomplete="tel" placeholder="(555) 555-5555">
+      <label class="f">First name <span class="muted" style="font-weight:400">(optional)</span></label>
+      <input id="stName" class="i" autocomplete="given-name" placeholder="First name">
+      ${d.giveaway ? `<label style="display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-weight:600;cursor:pointer">
+        <input id="stGive" type="checkbox" checked style="width:22px;height:22px;flex:none;margin:0;accent-color:var(--orange)">
+        <span>🎁 ${esc(d.giveaway)}</span></label>` : ''}
+      <button id="stBtn" class="btn green block" style="margin-top:16px;font-size:17px;padding:15px" onclick="stSubmit()">${esc(d.button_text)}</button>
+      <div id="stMsg" class="muted small" style="margin-top:10px;line-height:1.4;text-align:center">
+        By tapping, you agree ${esc(d.company || 'this business')} may text you about this. Msg &amp; data rates may apply. Reply STOP anytime.</div>`}
+    </div>
+    <div class="muted small" style="text-align:center;margin-top:18px">Powered by <a href="/" style="text-decoration:none;font-weight:700">RVNFC</a></div>
+  </div>`;
+}
+/* Stand video (Dec 4 2026): either an uploaded file in the leads-videos
+   bucket (plays in place) or a pasted YouTube / Vimeo / Facebook link. */
+function ytId(u){ const m = String(u).match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{6,})/i); return m ? m[1] : ''; }
+function vimeoId(u){ const m = String(u).match(/vimeo\.com\/(?:video\/)?(\d+)/i); return m ? m[1] : ''; }
+function isFileVideo(u){ return /\/leads-videos\//.test(u) || /\.(mp4|mov|webm|m4v)(\?|$)/i.test(u); }
+function videoHtml(u){
+  return `<button class="btn block" style="margin-top:12px;background:var(--navy)" onclick="playVideo(this)">▶ Watch the walkaround</button>
+    <div id="vidBox" class="hide" style="margin-top:10px"></div>`;
+}
+function playVideo(btn){
+  const u = ST.video_url, box = $('vidBox'); if(!u || !box) return;
+  const y = ytId(u), v = vimeoId(u);
+  if(isFileVideo(u)){
+    box.innerHTML = `<video src="${esc(u)}" controls playsinline autoplay style="width:100%;border-radius:12px;background:#000;max-height:70vh"></video>`;
+  } else if(y || v){
+    const src = y ? 'https://www.youtube.com/embed/' + y + '?autoplay=1&playsinline=1&rel=0' : 'https://player.vimeo.com/video/' + v + '?autoplay=1';
+    box.innerHTML = `<div style="position:relative;padding-top:56.25%"><iframe src="${src}" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen style="position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:12px"></iframe></div>`;
+  } else {
+    window.open(u, '_blank', 'noopener'); return;   // Facebook etc: open in their app/site
+  }
+  box.classList.remove('hide'); btn.classList.add('hide');
+}
+function money(n){ return '$' + Number(n).toLocaleString('en-US'); }
+function unitHtml(d){
+  const photos = (d.photos && d.photos.length ? d.photos : (d.photo_url ? [d.photo_url] : [])).slice(0,12);
+  const specs = d.specs || {};
+  const rows = (d.spec_fields||[]).filter(k => specs[k]).map(k => [k, specs[k]])
+    .concat(Object.keys(specs).filter(k => specs[k] && !(d.spec_fields||[]).includes(k)).map(k => [k, specs[k]]));
+  if(d.stock_no) rows.push(['Stock #', d.stock_no]);
+  const feats = String(d.features||'').split('\n').map(x => x.trim()).filter(Boolean);
+  return `
+    ${photos.length ? `<div class="st-gal ${photos.length>1?'multi':''}">${photos.map(u => `<img src="${esc(u)}" alt="" onerror="this.style.display='none'">`).join('')}</div>
+      ${photos.length > 1 ? `<div class="st-dots">← swipe for ${photos.length} photos →</div>` : ''}` : '<div style="height:14px"></div>'}
+    <div style="text-align:center;margin:10px 0 4px">
+      <div style="font-size:22px;font-weight:800;line-height:1.2">${esc(d.title || '')}</div>
+      ${d.subtitle ? `<div class="muted" style="margin-top:4px">${esc(d.subtitle)}</div>` : ''}
+    </div>
+    ${d.price ? `<div class="st-price"><b>${money(d.price)}</b>${d.was_price && d.was_price > d.price ? `<s>${money(d.was_price)}</s>` : ''}
+      ${d.was_price && d.was_price > d.price ? `<div class="tag o" style="margin-top:4px">Show special · save ${money(d.was_price - d.price)}</div>` : ''}</div>` : ''}
+    ${rows.length ? `<div class="st-specs">${rows.map(([k,v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}${rows.length % 2 ? '<div></div>' : ''}</div>` : ''}
+    ${d.warranty ? `<div class="card" style="margin:12px 0 0;padding:11px 13px"><span class="small muted" style="font-weight:700">🛡 WARRANTY</span><div style="font-weight:600;margin-top:2px">${esc(d.warranty)}</div></div>` : ''}
+    ${feats.length ? `<ul class="st-feat">${feats.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}`;
+}
+/* ================= SAVE THIS RV / MY SAVED LIST =================
+   No login. The list lives on the server under a random token kept on the
+   phone (localStorage 'lnfc_list') and in the "text myself" link (/?l=TOKEN).
+   One list across every RVNFC / LeadsNFC stand. Businesses see save counts and
+   Love/Maybe/Not ratings per stand, never the visitor's notes. */
+function myList(){ return lsGet('lnfc_list') || ''; }
+function savedSet(){ try{ return new Set(JSON.parse(lsGet('lnfc_saved') || '[]')); }catch(e){ return new Set(); } }
+function savedPut(set){ lsSet('lnfc_saved', JSON.stringify([...set])); }
+function listUrl(t){ return location.origin + '/?l=' + encodeURIComponent(t); }
+function selfSmsHref(body){ return (isIOS() ? 'sms:&body=' : 'sms:?body=') + encodeURIComponent(body); }
+async function shareStand(){
+  const d = ST, url = location.origin + '/?s=' + encodeURIComponent(d.token);
+  const text = 'Take a look at this one' + (d.title ? ': ' + d.title : '') + (d.company ? ' at ' + d.company : '');
+  const logIt = () => { if(!PREVIEW) db.rpc('leads_stand_share', { p_token: d.token }).then(()=>{}, ()=>{}); };
+  if(navigator.share){
+    try{ await navigator.share({ title: d.title || 'RVNFC', text, url }); logIt(); }
+    catch(e){ /* closed the share menu */ }
+  } else {
+    logIt();
+    location.href = selfSmsHref(text + ' ' + url);
+  }
+}
+function saveBoxHtml(){
+  const d = ST, saved = savedSet().has(d.token), n = savedSet().size, label = d.save_label || 'Save This';
+  return `<button id="saveBtn" class="btn block ${saved ? 'green' : 'ghost'}" style="margin-top:14px;${saved ? '' : 'border-color:var(--orange);color:var(--orange-d)'}" onclick="toggleSave()">
+      ${saved ? '♥ Saved ✓' : '♡ ' + esc(label)}</button>
+    ${n ? `<a href="/?l=${encodeURIComponent(myList())}" class="row" style="justify-content:space-between;margin-top:8px;padding:10px 12px;background:#fff;border:1px solid var(--border);border-radius:8px;text-decoration:none;color:var(--navy);font-weight:700">
+      <span>♥ My Saved List (${n})</span><span style="color:var(--orange)">View ›</span></a>` : ''}`;
+}
+async function toggleSave(){
+  const d = ST, set = savedSet(), was = set.has(d.token);
+  if(PREVIEW){ toast('Preview: saving is off'); return; }
+  const b = $('saveBtn'); if(b) b.disabled = true;
+  try{
+    if(was){
+      const { error } = await db.rpc('leads_list_unsave', { p_list: myList(), p_stand_token: d.token });
+      if(error) throw error;
+      set.delete(d.token);
+    } else {
+      const { data, error } = await db.rpc('leads_list_save', { p_list: myList() || null, p_stand_token: d.token });
+      if(error || !data || !data.ok) throw (error || new Error('save'));
+      lsSet('lnfc_list', data.list); set.add(d.token);
+    }
+    savedPut(set);
+    $('saveBox').innerHTML = saveBoxHtml();
+    if(!was && !lsGet('lnfc_linked')) showKeepPopup();
+  }catch(e){ if(b) b.disabled = false; toast('Couldn’t save. Check your signal and try again.', true); }
+}
+function showKeepPopup(){
+  lsSet('lnfc_linked', '1');
+  const el = document.createElement('div');
+  el.id = 'keepPop';
+  el.style.cssText = 'position:fixed;inset:0;background:rgba(26,34,56,.55);z-index:50;display:flex;align-items:flex-end;justify-content:center';
+  el.innerHTML = `<div style="background:#fff;width:100%;max-width:520px;border-radius:16px 16px 0 0;padding:22px 18px 26px;text-align:center">
+    <div style="font-size:30px">♥</div>
+    <div style="font-size:19px;font-weight:800;margin-top:4px">Saved to your list</div>
+    <p class="muted" style="margin:8px 0 16px;line-height:1.45">Text yourself the link so you can find your list after the show, on any phone.</p>
+    <a class="btn block" href="${selfSmsHref('My saved list: ' + listUrl(myList()))}" onclick="setTimeout(()=>$('keepPop').remove(),300)">💬 Text myself a Link</a>
+    <button class="btn ghost block" style="margin-top:8px" onclick="$('keepPop').remove()">Not now</button></div>`;
+  document.body.appendChild(el);
+}
+
+let MYL = [], MYL_TOKEN = '';
+async function loadMyList(token){
+  MYL_TOKEN = token;
+  APP.innerHTML = '<div class="wrap" style="padding:60px 16px;text-align:center" class="muted">Loading…</div>';
+  let items = null;
+  try{ const { data, error } = await db.rpc('leads_list_get', { p_list: token }); if(!error) items = data; }catch(e){}
+  if(items === null){
+    APP.innerHTML = `<div class="wrap" style="padding:70px 16px;text-align:center"><div class="logo" style="font-size:24px">RV<b>NFC</b></div>
+      <p class="muted" style="margin-top:14px">We couldn’t find that list.</p></div>`;
+    return;
+  }
+  // this phone now owns this list
+  lsSet('lnfc_list', token);
+  MYL = items || [];
+  savedPut(new Set(MYL.map(x => x.token)));
+  renderMyList();
+}
+function renderMyList(){
+  const R = [['love','♥ Love it'],['maybe','🤔 Maybe'],['no','✕ Not for me']];
+  APP.innerHTML = `
+  ${(() => { let L = null; try{ L = JSON.parse(lsGet('lnfc_last') || 'null'); }catch(e){}
+    return `<div style="background:#fff;border-bottom:1px solid var(--border);padding:10px 14px">
+      <a href="${L && L.t ? '/?s=' + encodeURIComponent(L.t) + '&v=l' : '/'}" style="text-decoration:none;font-weight:700;color:var(--orange-d);font-size:15px">← Back${L && L.title ? ' to ' + esc(L.title.length > 30 ? L.title.slice(0,30) + '…' : L.title) : ''}</a></div>`; })()}
+  <div class="st-head"><div style="font-size:21px;font-weight:800">♥ My Saved List</div>
+    <div class="muted small" style="margin-top:3px">${MYL.length} saved · only you can see your notes</div>
+    <a class="btn sm ghost" style="margin-top:10px" href="${selfSmsHref('My saved list: ' + listUrl(MYL_TOKEN))}">💬 Text myself my list link</a></div>
+  <div class="wrap" style="padding-top:12px;padding-bottom:40px">
+    ${MYL.length ? MYL.map((x,k) => {
+      const tel = digits(x.phone);
+      return `<div class="card" style="padding:0;overflow:hidden">
+        ${x.photo ? `<a href="/?s=${encodeURIComponent(x.token)}&v=l"><img src="${esc(x.photo)}" alt="" style="width:100%;aspect-ratio:16/9;object-fit:cover;display:block" onerror="this.style.display='none'"></a>` : ''}
+        <div style="padding:12px 14px 14px">
+          <a href="/?s=${encodeURIComponent(x.token)}&v=l" style="text-decoration:none;color:var(--navy)"><div style="font-weight:800;font-size:17px">${esc(x.title)}</div></a>
+          <div class="small muted">${esc(x.company)}${x.rep_name ? ' · ' + esc(x.rep_name) : ''}</div>
+          ${x.price ? `<div style="font-weight:800;color:var(--green);margin-top:4px">${money(x.price)}${x.was_price && x.was_price > x.price ? ` <s class="muted" style="font-weight:600">${money(x.was_price)}</s>` : ''}</div>` : ''}
+          ${x.active ? '' : '<div class="tag" style="margin-top:4px">No longer on display</div>'}
+          <div class="row" style="gap:6px;margin-top:10px;flex-wrap:wrap">${R.map(([v,l]) =>
+            `<span class="chip ${x.rating===v?'on':''}" style="margin:0;font-size:13px;padding:7px 11px" onclick="mlRate(${k},'${v}')">${l}</span>`).join('')}</div>
+          <textarea class="i" style="margin-top:10px;min-height:60px;font-size:15px" placeholder="My notes (only you see these)" onblur="mlNote(${k},this.value)">${esc(x.note||'')}</textarea>
+          <div class="row" style="gap:8px;margin-top:10px">
+            ${tel.length===10 ? `<a class="btn sm" href="tel:+1${tel}">📞 Call</a><a class="btn sm" href="${smsHref(tel, 'Hi, I saved the ' + x.title + ' and have a question.')}">💬 Text</a>` : ''}
+            <button class="btn sm ghost" style="margin-left:auto" onclick="mlRemove(${k})">Remove</button></div>
+        </div></div>`;
+    }).join('') : '<div class="card muted" style="text-align:center">Nothing saved yet. Tap an RVNFC stand and press Save.</div>'}
+    <div class="muted small" style="text-align:center;margin-top:18px">Powered by <a href="/" style="text-decoration:none;font-weight:700">RVNFC</a></div>
+  </div>`;
+}
+async function mlRate(k, v){
+  const x = MYL[k]; const nv = x.rating === v ? '' : v;
+  const { error } = await db.rpc('leads_list_update', { p_list: MYL_TOKEN, p_stand_token: x.token, p_note: null, p_rating: nv });
+  if(error){ toast('Couldn’t save', true); return; }
+  x.rating = nv || null; renderMyList();
+}
+async function mlNote(k, v){
+  const x = MYL[k]; if((x.note||'') === v) return;
+  const { error } = await db.rpc('leads_list_update', { p_list: MYL_TOKEN, p_stand_token: x.token, p_note: v, p_rating: null });
+  if(error){ toast('Note didn’t save', true); return; }
+  x.note = v; toast('✓ Note saved');
+}
+async function mlRemove(k){
+  const x = MYL[k];
+  if(!confirm('Remove ' + (x.title || 'this') + ' from your list?')) return;
+  const { error } = await db.rpc('leads_list_unsave', { p_list: MYL_TOKEN, p_stand_token: x.token });
+  if(error){ toast('Couldn’t remove', true); return; }
+  MYL.splice(k,1); savedPut(new Set(MYL.map(y => y.token))); renderMyList();
+}
+
+function doneHtml(who){
+  return `<div style="text-align:center;padding:10px 0">
+    <div style="font-size:40px">✅</div>
+    <div style="font-size:19px;font-weight:800;margin-top:6px">Got it, thanks!</div>
+    <div class="muted" style="margin-top:6px">${esc(who)} will text you soon.</div></div>`;
+}
+function stPick(el){
+  const x = ST.interests[+el.dataset.i];
+  if(ST_PICKS.has(x)){ ST_PICKS.delete(x); el.classList.remove('on'); } else { ST_PICKS.add(x); el.classList.add('on'); }
+}
+function stSay(t, bad){ const m = $('stMsg'); if(m){ m.textContent = t; m.style.color = bad ? 'var(--red)' : ''; } }
+
+/* Weak hall Wi-Fi: if the save can't reach the server, keep it on the phone
+   and send it automatically when the connection comes back. */
+function queueGet(){ try{ return JSON.parse(lsGet('lnfc_queue') || '[]'); }catch(e){ return []; } }
+function queueSet(q){ lsSet('lnfc_queue', JSON.stringify(q)); }
+async function sendLead(p){
+  const { data, error } = await db.rpc('leads_submit', p);
+  if(error) throw error;
+  return data;
+}
+async function flushQueue(){
+  const q = queueGet(); if(!q.length) return;
+  const left = [];
+  for(const p of q){ try{ await sendLead(p); }catch(e){ left.push(p); } }
+  queueSet(left);
+}
+window.addEventListener('online', flushQueue);
+
+async function stSubmit(){
+  const d = ST, ph = digits($('stPhone').value);
+  if(ph.length !== 10){ stSay('Please enter a 10-digit cell number.', true); $('stPhone').focus(); return; }
+  if(PREVIEW){ stSay('Preview only: nothing was saved.'); return; }
+  const p = { p_token: d.token, p_phone: ph, p_name: ($('stName').value||'').trim(),
+              p_interests: [...ST_PICKS], p_giveaway: !!($('stGive') && $('stGive').checked) };
+  const b = $('stBtn'); b.disabled = true; b.textContent = 'Sending…';
+  let r = null;
+  try{ r = await sendLead(p); }
+  catch(e){ const q = queueGet(); q.push(p); queueSet(q); r = 'queued'; }
+  if(r === 'ok' || r === 'queued'){
+    lsSet('lnfc_done_' + d.token, '1');
+    $('stForm').innerHTML = doneHtml(d.rep_name || d.company || 'We');
+    return;
+  }
+  b.disabled = false; b.textContent = d.button_text;
+  stSay(r === 'bad_phone' ? 'Please enter a 10-digit cell number.' : 'Something went wrong. Please try again.', true);
+}
+
+/* ================= LANDING / AUTH ================= */
+/* Sample RV photo: Unsplash (free for commercial use under the Unsplash
+   License). If it ever fails to load, an inline drawing is shown instead. */
+const RV_PHOTO = 'https://unsplash.com/photos/pNrD2jNRk8Y/download?force=true&w=900';
+const RV_SVG = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fd3f5"/><stop offset="1" stop-color="#e8f5fc"/></linearGradient></defs><rect width="320" height="200" fill="url(#s)"/><rect y="150" width="320" height="50" fill="#7fb25a"/><rect x="48" y="62" width="200" height="86" rx="14" fill="#fff" stroke="#c9ced6" stroke-width="2"/><rect x="48" y="104" width="200" height="10" fill="#E06030"/><rect x="48" y="116" width="200" height="5" fill="#1A2238"/><rect x="66" y="76" width="54" height="22" rx="4" fill="#5d7e99"/><rect x="176" y="76" width="54" height="22" rx="4" fill="#5d7e99"/><rect x="136" y="78" width="26" height="62" rx="3" fill="#e9ecf1" stroke="#c9ced6"/><circle cx="108" cy="150" r="15" fill="#22262e"/><circle cx="108" cy="150" r="6" fill="#9aa1ab"/><circle cx="142" cy="150" r="15" fill="#22262e"/><circle cx="142" cy="150" r="6" fill="#9aa1ab"/><path d="M248 132 L284 140" stroke="#555" stroke-width="5"/></svg>');
+function phoneMock(){
+  return `<div class="lp-phone" aria-label="Sample RVNFC stand on a phone"><div class="lp-screen">
+    <div class="lp-notch"></div>
+    <div class="lp-status"><span>9:41</span><span>●●● ▮</span></div>
+    <div class="m-head"><div class="m-co">Adirondack RV Center</div><div class="m-rep">Mike Smith</div>
+      <div class="m-btns"><div class="m-btn">📞 Call</div><div class="m-btn">💬 Text</div></div></div>
+    <div class="m-body">
+      <img class="m-photo" src="${RV_PHOTO}" alt="Travel trailer" onerror="this.onerror=null;this.src=RV_SVG">
+      <div class="m-title">2025 Grand Design Imagine 22RB</div>
+      <div class="m-st">Travel trailer · Sleeps 4 · Show price $32,995</div>
+      <div class="m-card">
+        <div class="m-hl">Like this RV? Get show specials by text</div>
+        <div class="m-chips"><span class="m-chip on">Price</span><span class="m-chip on">Financing</span><span class="m-chip">Floor plan</span><span class="m-chip">Trade-in</span></div>
+        <div class="m-lbl">Your cell number</div><div class="m-in">(518) 555-0142</div>
+        <div class="m-give"><i></i>🎁 Enter to win a $250 camping gift card</div>
+        <div class="m-go">Text Me Show Specials</div>
+      </div>
+    </div></div></div>`;
+}
+function renderLanding(mode){
+  if(mode){
+    APP.innerHTML = `<div class="topbar"><div class="wide"><a class="logo" href="/">RV<b>NFC</b></a></div></div>
+      <div class="wrap" style="padding:30px 16px 50px">${authHtml(mode)}</div>`;
+    return;
+  }
+  APP.innerHTML = `
+  <div class="topbar"><div class="wide"><a class="logo" href="/">RV<b>NFC</b></a>
+    <button class="btn sm ghost" onclick="renderLanding('login')">Log in</button></div></div>
+  <div class="lp-hero">
+    ${phoneMock()}
+    <div style="display:flex;flex-direction:column;gap:18px"><div>
+      <h1 class="lp-h1">Turn every RV show visitor into a lead.</h1>
+      <p class="lp-sub">Visitors tap a stand with their phone, pick what they want to know, and leave their number. You get a list ready to text, by show and by floor plan.</p>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div class="lp-ctas">
+        <button class="btn" onclick="renderLanding('signup')">Start free</button>
+        <a class="btn ghost" href="/?s=demo&preview=1">Try the demo stand</a>
+      </div>
+      <div class="small" style="text-align:inherit">Already have an account? <a href="/?login=1" style="font-weight:700">Log in</a></div>
+      <div class="lp-bullets"><span class="lp-bullet"><b>✓</b> No app</span><span class="lp-bullet"><b>✓</b> No forms</span><span class="lp-bullet"><b>✓</b> No badge scanner</span><span class="lp-bullet"><b>✓</b> Works on weak hall Wi-Fi</span></div>
+    </div></div>
+  </div>
+
+  <div class="lp-sec">
+    <h2>How it works</h2>
+    <div class="lp-grid">
+      <div class="lp-feat"><b>1. Set a stand in every RV</b><span>Each RV on the show floor or your lot gets its own tap stand, named after the unit it’s in.</span></div>
+      <div class="lp-feat"><b>2. Visitors tap and pick</b><span>Price, financing, trade-in… they tap what they want and leave their cell. Ten seconds, no typing a form.</span></div>
+      <div class="lp-feat"><b>3. Your list fills up live</b><span>Every lead shows the model they were standing at, the show, and what they asked about.</span></div>
+      <div class="lp-feat"><b>4. Follow up from your phone</b><span>Tap Text next to a lead and a ready message opens in your own Messages app. Download the list any time.</span></div>
+    </div>
+
+    <h2>Built for RV shows and dealer lots</h2>
+    <div class="lp-who">${['RV shows','RV dealer lots','Travel trailers','Fifth wheels','Motorhomes','Toy haulers'].map(x => `<span class="tag o" style="font-size:14px;padding:7px 12px">${x}</span>`).join('')}</div>
+
+    <h2>Why RV dealers switch</h2>
+    <div class="lp-grid">
+      <div class="lp-feat"><b>Know what they want</b><span>A phone number plus “Financing” is a hotter lead than a name on a clipboard.</span></div>
+      <div class="lp-feat"><b>See which RVs get attention</b><span>Taps and leads per stand show which floor plans people actually stopped at.</span></div>
+      <div class="lp-feat"><b>Giveaways built in</b><span>Turn on a drawing and watch sign-ups climb. Entries are marked on each lead.</span></div>
+      <div class="lp-feat"><b>Leads grouped by show</b><span>After the weekend, open just that show’s list, or download it for your CRM.</span></div>
+    </div>
+    <div style="text-align:center;margin:26px 0 6px"><button class="btn" onclick="renderLanding('signup')">Start free</button></div>
+  </div>
+  <div class="lp-foot">Questions? <a href="mailto:info@leadsnfc.com" style="font-weight:700">info@leadsnfc.com</a><br>© ${new Date().getFullYear()} RVNFC · Part of the NFCSales family</div>`;
+}
+function authHtml(mode){
+  const su = mode === 'signup';
+  return `<div class="card">
+    <div style="font-weight:800;font-size:20px;margin-bottom:4px">${su ? 'Create your account' : 'Log in'}</div>
+    <label class="f">Email</label><input id="aEmail" class="i" type="email" autocomplete="email" autocapitalize="off">
+    <label class="f">Password</label><input id="aPass" class="i" type="password" autocomplete="${su ? 'new-password' : 'current-password'}">
+    <button id="aBtn" class="btn block" style="margin-top:16px" onclick="doAuth('${mode}')">${su ? 'Create account' : 'Log in'}</button>
+    <div class="small muted" style="margin-top:12px;text-align:center">Questions? <a href="mailto:info@leadsnfc.com">info@leadsnfc.com</a></div>
+    <div class="small muted" style="margin-top:8px;text-align:center">${su
+      ? 'Have an account? <a href="#" onclick="renderLanding(\'login\');return false">Log in</a>'
+      : 'New here? <a href="#" onclick="renderLanding(\'signup\');return false">Create an account</a> · <a href="#" onclick="doReset();return false">Forgot password</a>'}</div>
+  </div>`;
+}
+async function doAuth(mode){
+  const email = ($('aEmail').value||'').trim(), pass = $('aPass').value||'';
+  if(!email || pass.length < 6){ toast('Enter your email and a password (6+ characters)', true); return; }
+  const b = $('aBtn'); b.disabled = true;
+  try{
+    if(mode === 'signup'){
+      const { data, error } = await db.auth.signUp({ email, password: pass, options:{ emailRedirectTo: location.origin } });
+      if(error) throw error;
+      if(!data.session){ APP.querySelector('.card').innerHTML = '<div style="font-weight:800;font-size:19px">Check your email</div><p class="muted">We sent a link to confirm your account. Open it on this device to finish.</p>'; return; }
+    } else {
+      const { error } = await db.auth.signInWithPassword({ email, password: pass });
+      if(error) throw error;
+    }
+    boot();
+  }catch(e){ toast(e.message || 'Could not sign in', true); b.disabled = false; }
+}
+async function doReset(){
+  const email = ($('aEmail').value||'').trim();
+  if(!email){ toast('Type your email first', true); return; }
+  const { error } = await db.auth.resetPasswordForEmail(email, { redirectTo: location.origin + '/?reset=1' });
+  toast(error ? error.message : 'Password reset email sent', !!error);
+}
+
+/* ================= DASHBOARD ================= */
+let ME = null, BIZ = null, IS_ADMIN = false;
+let INDUSTRIES = [], EVENTS = [], STANDS = [], LEADS = [], SSTATS = {};
+let TAB = 'leads', F_EVENT = '', F_STAND = '';
+
+async function loadAll(){
+  const [ind, ev, st, ld] = await Promise.all([
+    db.from('leads_industries').select('*').order('sort').order('name'),
+    db.from('leads_events').select('*').eq('business_id', ME.id).order('starts_on', { ascending:false, nullsFirst:false }),
+    db.from('leads_stands').select('*').eq('business_id', ME.id).order('created_at', { ascending:false }),
+    db.from('leads_leads').select('*').eq('business_id', ME.id).order('created_at', { ascending:false }).limit(5000)
+  ]);
+  INDUSTRIES = ind.data || []; EVENTS = ev.data || []; STANDS = st.data || []; LEADS = ld.data || [];
+  SSTATS = {};
+  try{ const { data } = await db.rpc('leads_my_stand_stats'); (data||[]).forEach(r => SSTATS[r.stand_id] = r); }catch(e){}
+}
+
+function shell(inner){
+  const tabs = [['leads','Leads'],['stands','Stands'],['shows','Shows'],['settings','Settings']];
+  if(IS_ADMIN) tabs.push(['admin','Industries']);
+  APP.innerHTML = `
+  <div class="topbar"><div class="wide"><a class="logo" href="/">RV<b>NFC</b></a>
+    <div class="small muted" style="text-align:right;max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(BIZ.company || ME.email)}</div></div></div>
+  <div class="wide">
+    <div class="tabs">${tabs.map(([k,l]) => `<button class="${TAB===k?'on':''}" onclick="go('${k}')">${l}</button>`).join('')}</div>
+    <div id="pane" style="padding-bottom:60px">${inner}</div>
+  </div>`;
+}
+function go(t){ TAB = t; render(); }
+function render(){
+  if(TAB === 'leads') return shell(leadsHtml());
+  if(TAB === 'stands') return shell(standsHtml());
+  if(TAB === 'shows') return shell(showsHtml());
+  if(TAB === 'settings') return shell(settingsHtml());
+  if(TAB === 'admin') return shell(adminHtml());
+}
+const evName = id => (EVENTS.find(e => e.id === id) || {}).name || '';
+const indOf = id => INDUSTRIES.find(i => i.id === id) || null;
+
+/* ---------- Leads ---------- */
+function filteredLeads(){
+  return LEADS.filter(l => (!F_EVENT || l.event_id === F_EVENT) && (!F_STAND || l.stand_id === F_STAND));
+}
+function leadsHtml(){
+  const list = filteredLeads();
+  const taps = STANDS.filter(s => (!F_STAND || s.id === F_STAND) && (!F_EVENT || s.event_id === F_EVENT)).reduce((a,s) => a + (s.tap_count||0), 0);
+  const fresh = list.filter(l => !l.contacted_at).length;
+  const saves = STANDS.filter(s => (!F_STAND || s.id === F_STAND) && (!F_EVENT || s.event_id === F_EVENT)).reduce((a,s) => a + Number((SSTATS[s.id]||{}).saves||0), 0);
+  if(!STANDS.length) return `<div class="card" style="text-align:center;padding:28px 16px">
+      <div style="font-size:19px;font-weight:800">Welcome to RVNFC</div>
+      <p class="muted">Make your first stand, then tap it with your phone to see what visitors see.</p>
+      <button class="btn" onclick="go('stands');setTimeout(()=>standForm(),0)">+ Make a stand</button></div>`;
+  return `
+  <div class="row" style="flex-wrap:wrap;margin-bottom:10px">
+    <select class="i" style="flex:1;min-width:150px" onchange="F_EVENT=this.value;render()">
+      <option value="">All shows</option>${EVENTS.map(e => `<option value="${e.id}" ${F_EVENT===e.id?'selected':''}>${esc(e.name)}</option>`).join('')}</select>
+    <select class="i" style="flex:1;min-width:150px" onchange="F_STAND=this.value;render()">
+      <option value="">All stands</option>${STANDS.map(s => `<option value="${s.id}" ${F_STAND===s.id?'selected':''}>${esc(s.title || 'Untitled')}</option>`).join('')}</select>
+  </div>
+  <div class="row" style="margin-bottom:12px">
+    <div class="stat"><b>${taps}</b><span class="small muted">Taps</span></div>
+    <div class="stat"><b>${saves}</b><span class="small muted">Saves</span></div>
+    <div class="stat"><b>${list.length}</b><span class="small muted">Leads</span></div>
+    <div class="stat"><b style="color:var(--orange)">${fresh}</b><span class="small muted">Not texted yet</span></div>
+  </div>
+  <div class="row" style="justify-content:flex-end;margin-bottom:8px;gap:8px">
+    <button class="btn sm ghost" onclick="refresh()">↻ Refresh</button>
+    <button class="btn sm ghost" onclick="exportCsv()">⬇ Download CSV</button>
+  </div>
+  ${list.length ? list.map(leadCard).join('') : '<div class="card muted" style="text-align:center">No leads yet for this filter.</div>'}`;
+}
+function leadCard(l){
+  return `<div class="card" style="${l.contacted_at ? 'opacity:.7' : ''}">
+    <div class="row">
+      <div class="grow">
+        <div style="font-weight:800;font-size:17px">${esc(l.name || 'No name')} <span style="font-weight:600">· ${esc(prettyPhone(l.phone))}</span></div>
+        <div class="small muted" style="margin-top:2px">${esc(l.stand_title || '')}${l.event_id ? ' · ' + esc(evName(l.event_id)) : ''} · ${esc(fmtWhen(l.created_at))}</div>
+      </div>
+    </div>
+    <div style="margin-top:8px">${(l.interests||[]).map(x => `<span class="tag o">${esc(x)}</span>`).join('')}${l.giveaway ? '<span class="tag g">🎁 Drawing</span>' : ''}${l.contacted_at ? '<span class="tag">✓ Texted</span>' : ''}</div>
+    <div class="row" style="margin-top:10px;gap:8px">
+      <button class="btn sm" onclick="textLead('${l.id}')">📲 Text</button>
+      <a class="btn sm ghost" href="tel:+1${digits(l.phone)}">📞 Call</a>
+      <button class="btn sm ghost" onclick="markLead('${l.id}')">${l.contacted_at ? 'Undo' : '✓ Done'}</button>
+    </div></div>`;
+}
+function followupText(l){
+  const st = STANDS.find(s => s.id === l.stand_id) || {};
+  const ind = indOf(st.industry_id) || indOf(BIZ.industry_id) || {};
+  let t = ind.followup || 'Hi {name}, this is {rep} from {company}. Thanks for stopping by! ';
+  t = t.replace(/\{name\}/g, l.name || 'there').replace(/\{rep\}/g, BIZ.rep_name || '').replace(/\{company\}/g, BIZ.company || '')
+       .replace(/\{stand\}/g, l.stand_title || 'one we showed you').replace(/\{show\}/g, evName(l.event_id) || 'the show');
+  if((l.interests||[]).length) t += 'You asked about ' + l.interests.join(', ').toLowerCase() + '. ';
+  return t.replace(/\s+/g,' ').replace(/ \./g,'.').trim();
+}
+async function textLead(id){
+  const l = LEADS.find(x => x.id === id); if(!l) return;
+  if(!l.contacted_at){
+    l.contacted_at = new Date().toISOString();
+    db.from('leads_leads').update({ contacted_at: l.contacted_at }).eq('id', id).then(()=>{});
+  }
+  location.href = smsHref(l.phone, followupText(l));
+  setTimeout(render, 600);
+}
+async function markLead(id){
+  const l = LEADS.find(x => x.id === id); if(!l) return;
+  const v = l.contacted_at ? null : new Date().toISOString();
+  const { error } = await db.from('leads_leads').update({ contacted_at: v }).eq('id', id);
+  if(error){ toast(error.message, true); return; }
+  l.contacted_at = v; render();
+}
+function exportCsv(){
+  const rows = [['Date','Name','Phone','Interests','Drawing','Stand','Show','Texted']].concat(
+    filteredLeads().map(l => [new Date(l.created_at).toLocaleString(), l.name, prettyPhone(l.phone), (l.interests||[]).join('; '),
+      l.giveaway ? 'Yes' : '', l.stand_title, evName(l.event_id), l.contacted_at ? 'Yes' : '']));
+  const csv = rows.map(r => r.map(v => '"' + String(v == null ? '' : v).replace(/"/g,'""') + '"').join(',')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type:'text/csv' }));
+  a.download = 'leads-' + new Date().toISOString().slice(0,10) + '.csv';
+  document.body.appendChild(a); a.click(); a.remove();
+}
+async function refresh(){ await loadAll(); render(); toast('Updated'); }
+
+/* ---------- Stands ---------- */
+function standsHtml(){
+  return `<div class="row" style="justify-content:space-between;margin-bottom:10px">
+      <div style="font-weight:800;font-size:18px">Your stands</div>
+      <button class="btn sm" onclick="standForm()">+ New stand</button></div>
+    <div id="standFormBox"></div>
+    ${STANDS.length ? STANDS.map(s => {
+      const n = LEADS.filter(l => l.stand_id === s.id).length;
+      const ind = indOf(s.industry_id);
+      return `<div class="card">
+        <div class="row">
+          ${(s.photos&&s.photos[0]||s.photo_url) ? `<img src="${esc((s.photos&&s.photos[0])||s.photo_url)}" style="width:64px;height:64px;object-fit:cover;border-radius:8px;flex:none">` : ''}
+          <div class="grow">
+            <div style="font-weight:800;font-size:16px">${esc(s.title || 'Untitled')}${s.active ? '' : ' <span class="tag">Off</span>'}${s.token === 'demo' ? ' <span class="tag o">⭐ Home page demo</span>' : ''}</div>
+            <div class="small muted">${esc(ind ? ind.name : '')}${s.event_id ? ' · ' + esc(evName(s.event_id)) : ''}</div>
+            ${s.video_url ? '<span class="tag">🎥 Video</span>' : ''}
+            ${s.price ? `<div class="small" style="font-weight:700;color:var(--green)">${money(s.price)}${s.stock_no ? ' · #' + esc(s.stock_no) : ''}</div>` : ''}
+            <div class="small" style="margin-top:3px"><b>${s.tap_count||0}</b> taps · <b>${Number((SSTATS[s.id]||{}).saves||0)}</b> saves · <b>${s.share_count||0}</b> shared · <b>${n}</b> leads</div>
+            ${(SSTATS[s.id] && (+SSTATS[s.id].love || +SSTATS[s.id].maybe || +SSTATS[s.id].nope)) ? `<div class="small muted" style="margin-top:2px">♥ ${+SSTATS[s.id].love} love · 🤔 ${+SSTATS[s.id].maybe} maybe · ✕ ${+SSTATS[s.id].nope} not for me</div>` : ''}
+          </div></div>
+        <div class="small muted" style="margin-top:8px;word-break:break-all">Tag link: ${esc(standUrl(s.token))}</div>
+        <div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap">
+          <button class="btn sm ghost" onclick="copyLink('${esc(s.token)}')">📋 Copy tag link</button>
+          <a class="btn sm ghost" href="/?s=${esc(s.token)}&preview=1" target="_blank">👁 Preview</a>
+          <button class="btn sm ghost" onclick="standForm('${s.id}')">✏️ Edit</button>
+        </div></div>`;
+    }).join('') : '<div class="card muted" style="text-align:center">No stands yet.</div>'}`;
+}
+function copyLink(t){
+  const u = standUrl(t);
+  try{ navigator.clipboard.writeText(u).then(() => toast('✓ Link copied. Write it to the stand’s NFC tag.'), () => prompt('Copy this link', u)); }
+  catch(e){ prompt('Copy this link', u); }
+}
+let SF_PHOTOS = [], SF_SPECS = {}, SF_VIDEO = '';
+function standForm(id){
+  const s = STANDS.find(x => x.id === id) || { title:'', subtitle:'', industry_id: BIZ.industry_id, event_id: EVENTS[0] ? EVENTS[0].id : null, giveaway:'', link_url:'', photo_url:'', photos:[], price:null, was_price:null, stock_no:'', warranty:'', features:'', specs:{}, active:true };
+  SF_PHOTOS = (s.photos && s.photos.length ? s.photos : (s.photo_url ? [s.photo_url] : [])).slice(0,12);
+  SF_SPECS = Object.assign({}, s.specs || {});
+  SF_VIDEO = s.video_url || '';
+  const box = $('standFormBox'); if(!box) return;
+  box.innerHTML = `<div class="card" style="border:2px solid var(--orange)">
+    <div style="font-weight:800;font-size:17px">${id ? 'Edit stand' : 'New stand'}</div>
+    <label class="f">What’s it on? (shown big on the page)</label>
+    <input id="sfTitle" class="i" value="${esc(s.title)}" placeholder="2025 Grand Design Imagine 22RB  ·  or  Booth 112">
+    <label class="f">Short line under it <span class="muted" style="font-weight:400">(optional)</span></label>
+    <input id="sfSub" class="i" value="${esc(s.subtitle)}" placeholder="Class A diesel pusher">
+    <label class="f">Industry (sets the wording and the tap buttons)</label>
+    <select id="sfInd" class="i" onchange="sfSpecsKeep();sfDrawSpecs()">${INDUSTRIES.filter(i => i.active || i.id === s.industry_id).map(i => `<option value="${i.id}" ${i.id===s.industry_id?'selected':''}>${esc(i.name)}</option>`).join('')}</select>
+    <label class="f">Show</label>
+    <select id="sfEv" class="i"><option value="">No show (on the lot / in the store)</option>${EVENTS.map(e => `<option value="${e.id}" ${e.id===s.event_id?'selected':''}>${esc(e.name)}</option>`).join('')}</select>
+    <div class="small muted" style="margin-top:4px">Need a new show? Add it on the Shows tab.</div>
+    <label class="f">Photos <span class="muted" style="font-weight:400">(up to 12 — first one is the main photo)</span></label>
+    <div id="sfPics" class="row" style="flex-wrap:wrap;gap:8px"></div>
+    <label class="f">Video <span class="muted" style="font-weight:400">(optional — a walkaround, up to about 1 minute)</span></label>
+    <div id="sfVid"></div>
+    <div class="row" style="gap:10px">
+      <div class="grow"><label class="f">Price</label><input id="sfPrice" class="i" inputmode="numeric" value="${s.price ? Number(s.price).toLocaleString('en-US') : ''}" placeholder="389,995"></div>
+      <div class="grow"><label class="f">Was <span class="muted" style="font-weight:400">(optional)</span></label><input id="sfWas" class="i" inputmode="numeric" value="${s.was_price ? Number(s.was_price).toLocaleString('en-US') : ''}" placeholder="419,995"></div>
+    </div>
+    <label class="f">Stock # <span class="muted" style="font-weight:400">(optional)</span></label>
+    <input id="sfStock" class="i" value="${esc(s.stock_no||'')}" placeholder="VP223421">
+    <div id="sfSpecBox"></div>
+    <label class="f">Warranty <span class="muted" style="font-weight:400">(optional)</span></label>
+    <input id="sfWar" class="i" value="${esc(s.warranty||'')}" placeholder="1-yr bumper to bumper · 5-yr structural">
+    <label class="f">Key features <span class="muted" style="font-weight:400">(one per line)</span></label>
+    <textarea id="sfFeat" class="i" placeholder="Full-body paint&#10;King bed&#10;Washer/dryer">${esc(s.features||'')}</textarea>
+    <label class="f">Giveaway <span class="muted" style="font-weight:400">(optional — leave blank for none)</span></label>
+    <input id="sfGive" class="i" value="${esc(s.giveaway)}" placeholder="Enter to win a $250 camping gift card">
+    <label class="f">Link to full details <span class="muted" style="font-weight:400">(optional)</span></label>
+    <input id="sfLink" class="i" value="${esc(s.link_url)}" placeholder="https://yourdealership.com/inventory/...">
+    ${id ? `<label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-weight:600"><input id="sfOn" type="checkbox" ${s.active?'checked':''} style="width:20px;height:20px"> Stand is on</label>` : ''}
+    <div class="row" style="margin-top:16px;gap:8px">
+      <button class="btn" id="sfSave" onclick="standSave('${id||''}')">Save stand</button>
+      <button class="btn ghost" onclick="$('standFormBox').innerHTML=''">Cancel</button>
+      ${id && s.token !== 'demo' ? `<button class="btn ghost" style="margin-left:auto;color:var(--red);border-color:rgba(179,38,30,.35)" onclick="standDelete('${id}')">🗑 Delete</button>` : ''}</div>
+    ${s.token === 'demo' ? '<div class="small muted" style="margin-top:8px">⭐ This is the home page demo stand. You can edit it, but it can’t be deleted.</div>' : ''}
+  </div>`;
+  sfDrawPics(); sfDrawSpecs(); sfDrawVid();
+  box.scrollIntoView({ behavior:'smooth', block:'start' });
+}
+function sfDrawPics(){
+  const el = $('sfPics'); if(!el) return;
+  el.innerHTML = SF_PHOTOS.map((u,i) => `<div style="position:relative">
+      <img src="${esc(u)}" style="width:72px;height:72px;object-fit:cover;border-radius:8px;display:block;${i===0?'outline:3px solid var(--orange)':''}">
+      <button onclick="SF_PHOTOS.splice(${i},1);sfDrawPics()" style="position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:50%;border:0;background:var(--navy);color:#fff;font-weight:800;cursor:pointer">×</button>
+      ${i>0?`<button onclick="SF_PHOTOS.unshift(SF_PHOTOS.splice(${i},1)[0]);sfDrawPics()" style="position:absolute;bottom:2px;left:2px;font-size:10px;border:0;border-radius:4px;background:rgba(0,0,0,.65);color:#fff;padding:2px 4px;cursor:pointer">Main</button>`:''}
+    </div>`).join('') + (SF_PHOTOS.length < 12 ? `<label class="btn sm ghost" style="cursor:pointer;height:72px">📷 Add<input type="file" accept="image/*" multiple class="hide" onchange="sfUpload(this)"></label>` : '');
+}
+function sfDrawVid(){
+  const el = $('sfVid'); if(!el) return;
+  if(SF_VIDEO){
+    el.innerHTML = `<div class="row" style="gap:8px;flex-wrap:wrap">
+      ${isFileVideo(SF_VIDEO) ? `<video src="${esc(SF_VIDEO)}" muted playsinline preload="metadata" style="width:120px;height:72px;object-fit:cover;border-radius:8px;background:#000"></video>`
+        : `<span class="tag o" style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">🔗 ${esc(SF_VIDEO)}</span>`}
+      <button class="btn sm ghost" onclick="SF_VIDEO='';sfDrawVid()">Remove video</button></div>`;
+    return;
+  }
+  el.innerHTML = `<div class="row" style="gap:8px;flex-wrap:wrap">
+      <label class="btn sm ghost" style="cursor:pointer">🎥 Add video<input type="file" accept="video/*" class="hide" onchange="sfVidUpload(this)"></label>
+      <span class="small muted">or paste a video link (URL):</span></div>
+    <input id="sfVidLink" class="i" style="margin-top:8px" placeholder="https://" onchange="if(this.value.trim()){SF_VIDEO=/^https?:\/\//i.test(this.value.trim())?this.value.trim():'https://'+this.value.trim();sfDrawVid()}">
+    <div class="small muted" style="margin-top:6px;line-height:1.4">No link? Just tap <b>Add video</b> to upload one from your phone. Any video link works: YouTube, Facebook, Vimeo, or your own website.</div>`;
+}
+async function sfVidUpload(inp){
+  const f = inp.files && inp.files[0]; if(!f) return;
+  if(f.size > 50 * 1024 * 1024){
+    toast('That video is ' + Math.round(f.size/1048576) + ' MB. Max is 50 MB, about 1 minute. Trim it or record a shorter one.', true);
+    inp.value = ''; return;
+  }
+  const el = $('sfVid');
+  el.innerHTML = '<div class="small" style="font-weight:700">Uploading video… keep this screen open</div>';
+  try{
+    const ext = ((f.name.match(/\.(\w+)$/)||[])[1] || 'mp4').toLowerCase();
+    const path = ME.id + '/' + Date.now() + '.' + ext;
+    const { error } = await db.storage.from('leads-videos').upload(path, f, { contentType: f.type || 'video/mp4', upsert:false });
+    if(error) throw error;
+    SF_VIDEO = db.storage.from('leads-videos').getPublicUrl(path).data.publicUrl;
+    toast('✓ Video added. Tap Save stand to keep it.');
+  }catch(e){ toast('Video upload failed: ' + (e.message||e), true); }
+  sfDrawVid();
+}
+function sfSpecsKeep(){
+  document.querySelectorAll('[data-spec]').forEach(i => { SF_SPECS[i.dataset.spec] = i.value.trim(); });
+}
+function sfDrawSpecs(){
+  const ind = indOf(($('sfInd')||{}).value) || {};
+  const keys = (ind.spec_fields||[]).slice();
+  Object.keys(SF_SPECS).forEach(k => { if(SF_SPECS[k] && !keys.includes(k)) keys.push(k); });
+  $('sfSpecBox').innerHTML = keys.length ? `<label class="f">Specs</label>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${keys.map(k => `<div><div class="small muted" style="font-weight:600;margin-bottom:3px">${esc(k)}</div>
+      <input class="i" data-spec="${esc(k)}" value="${esc(SF_SPECS[k]||'')}"></div>`).join('')}</div>` : '';
+}
+async function sfUpload(inp){
+  const files = [...(inp.files||[])].slice(0, 12 - SF_PHOTOS.length); if(!files.length) return;
+  sfSpecsKeep();
+  toast('Uploading ' + files.length + ' photo' + (files.length>1?'s':'') + '…');
+  for(const f of files){
+    try{
+      const blob = await shrink(f, 1400);
+      const path = ME.id + '/' + Date.now() + '-' + Math.random().toString(36).slice(2,7) + '.jpg';
+      const { error } = await db.storage.from('leads-photos').upload(path, blob, { contentType:'image/jpeg', upsert:false });
+      if(error) throw error;
+      SF_PHOTOS.push(db.storage.from('leads-photos').getPublicUrl(path).data.publicUrl);
+    }catch(e){ toast('Photo upload failed: ' + (e.message||e), true); }
+  }
+  sfDrawPics(); toast('✓ Photos added');
+}
+function shrink(file, max){
+  return new Promise((res, rej) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width*k); c.height = Math.round(img.height*k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      c.toBlob(b => b ? res(b) : rej(new Error('Could not read photo')), 'image/jpeg', .85);
+      URL.revokeObjectURL(url);
+    };
+    img.onerror = () => rej(new Error('Could not read photo'));
+    img.src = url;
+  });
+}
+async function standDelete(id){
+  const st = STANDS.find(x => x.id === id) || {};
+  const n = LEADS.filter(l => l.stand_id === id).length;
+  if(!confirm(`Delete "${st.title || 'this stand'}"?\n\n${n ? n + ' lead' + (n===1?'':'s') + ' from it will stay on your Leads list.\n' : ''}Its tag link will stop working. To use the tag again, write a new stand's link to it.`)) return;
+  const { error } = await db.from('leads_stands').delete().eq('id', id);
+  if(error){ toast(error.message, true); return; }
+  if(F_STAND === id) F_STAND = '';
+  await loadAll(); render(); toast('Stand deleted');
+}
+async function standSave(id){
+  const row = {
+    title: $('sfTitle').value.trim(), subtitle: $('sfSub').value.trim(),
+    industry_id: $('sfInd').value || null, event_id: $('sfEv').value || null,
+    giveaway: $('sfGive').value.trim(), link_url: $('sfLink').value.trim(),
+    photos: SF_PHOTOS.slice(0,12), photo_url: SF_PHOTOS[0] || '',
+    price: parseInt(($('sfPrice').value||'').replace(/[^\d]/g,''),10) || null,
+    was_price: parseInt(($('sfWas').value||'').replace(/[^\d]/g,''),10) || null,
+    stock_no: $('sfStock').value.trim(), warranty: $('sfWar').value.trim(), features: $('sfFeat').value.trim(),
+    video_url: (() => { const l = $('sfVidLink'); if(!SF_VIDEO && l && l.value.trim()) return /^https?:\/\//i.test(l.value.trim()) ? l.value.trim() : 'https://' + l.value.trim(); return SF_VIDEO; })()
+  };
+  sfSpecsKeep();
+  row.specs = {}; Object.keys(SF_SPECS).forEach(k => { if(SF_SPECS[k]) row.specs[k] = SF_SPECS[k]; });
+  if(!row.title){ toast('Give the stand a name', true); return; }
+  if(row.link_url && !/^https?:\/\//i.test(row.link_url)) row.link_url = 'https://' + row.link_url;
+  $('sfSave').disabled = true;
+  let r;
+  if(id){ row.active = $('sfOn').checked; r = await db.from('leads_stands').update(row).eq('id', id); }
+  else { row.business_id = ME.id; r = await db.from('leads_stands').insert(row); }
+  if(r.error){ toast(r.error.message, true); $('sfSave').disabled = false; return; }
+  await loadAll(); render(); toast('✓ Stand saved');
+}
+
+/* ---------- Shows ---------- */
+function showsHtml(){
+  return `<div class="card">
+      <div style="font-weight:800;font-size:17px">Add a show</div>
+      <label class="f">Show name</label><input id="evName" class="i" placeholder="Hershey RV Show 2026">
+      <div class="row" style="gap:8px">
+        <div class="grow"><label class="f">Starts</label><input id="evS" class="i" type="date"></div>
+        <div class="grow"><label class="f">Ends</label><input id="evE" class="i" type="date"></div></div>
+      <button class="btn" style="margin-top:14px" onclick="evSave()">+ Add show</button></div>
+    ${EVENTS.map(e => {
+      const n = LEADS.filter(l => l.event_id === e.id).length;
+      return `<div class="card row"><div class="grow"><div style="font-weight:800">${esc(e.name)}</div>
+        <div class="small muted">${e.starts_on ? esc(e.starts_on) : ''}${e.ends_on ? ' → ' + esc(e.ends_on) : ''} · ${n} leads</div></div>
+        <button class="btn sm ghost" onclick="F_EVENT='${e.id}';F_STAND='';go('leads')">See leads</button>
+        <button class="btn sm ghost" style="color:var(--red)" onclick="evDel('${e.id}')">Delete</button></div>`;
+    }).join('')}`;
+}
+async function evSave(){
+  const name = $('evName').value.trim(); if(!name){ toast('Name the show', true); return; }
+  const { error } = await db.from('leads_events').insert({ business_id: ME.id, name, starts_on: $('evS').value || null, ends_on: $('evE').value || null });
+  if(error){ toast(error.message, true); return; }
+  await loadAll(); render(); toast('✓ Show added');
+}
+async function evDel(id){
+  if(!confirm('Delete this show? Its leads stay, they just won’t be grouped under it.')) return;
+  const { error } = await db.from('leads_events').delete().eq('id', id);
+  if(error){ toast(error.message, true); return; }
+  if(F_EVENT === id) F_EVENT = '';
+  await loadAll(); render();
+}
+
+/* ---------- Settings / onboarding ---------- */
+function bizFields(b){
+  return `<label class="f">Business name</label><input id="bCo" class="i" value="${esc(b.company)}" placeholder="Adirondack RV Center">
+    <label class="f">Your name (shown on the stand)</label><input id="bRep" class="i" value="${esc(b.rep_name)}" placeholder="Mike Smith">
+    <label class="f">Cell number (visitors can call or text it)</label><input id="bPh" class="i" type="tel" value="${esc(prettyPhone(b.phone))}" placeholder="(555) 555-5555">
+    <label class="f">What do you sell?</label>
+    <select id="bInd" class="i">${INDUSTRIES.filter(i => i.active).map(i => `<option value="${i.id}" ${i.id===b.industry_id?'selected':''}>${esc(i.name)}</option>`).join('')}</select>
+    <label class="f">Website <span class="muted" style="font-weight:400">(optional)</span></label><input id="bWeb" class="i" value="${esc(b.website)}" placeholder="https://">`;
+}
+function settingsHtml(){
+  return `<div class="card"><div style="font-weight:800;font-size:17px">Your business</div>${bizFields(BIZ)}
+    <button class="btn" style="margin-top:16px" onclick="bizSave()">Save</button></div>
+    <div class="card small muted" style="text-align:center">Need help? Email <a href="mailto:info@leadsnfc.com" style="font-weight:700">info@leadsnfc.com</a></div>
+    <div class="card row"><div class="grow small muted">Signed in as ${esc(ME.email)}</div>
+      <button class="btn sm ghost" onclick="signOut()">Sign out</button></div>`;
+}
+function bizRow(){
+  return { company: $('bCo').value.trim(), rep_name: $('bRep').value.trim(), phone: digits($('bPh').value),
+           industry_id: $('bInd').value || null, website: $('bWeb').value.trim() };
+}
+async function bizSave(){
+  const row = bizRow();
+  if(!row.company){ toast('Enter your business name', true); return; }
+  const { error } = await db.from('leads_businesses').update(row).eq('id', ME.id);
+  if(error){ toast(error.message, true); return; }
+  Object.assign(BIZ, row); toast('✓ Saved'); render();
+}
+function renderOnboarding(){
+  APP.innerHTML = `<div class="topbar"><div class="wide"><span class="logo">RV<b>NFC</b></span></div></div>
+  <div class="wrap" style="padding:26px 16px 50px"><div class="card">
+    <div style="font-weight:800;font-size:20px">Set up your business</div>
+    <div class="muted small">This shows at the top of your stands.</div>
+    ${bizFields({ company:'', rep_name:'', phone:'', website:'', industry_id: (INDUSTRIES.find(i => /^rv/i.test(i.name)) || INDUSTRIES[0] || {}).id })}
+    <button id="obBtn" class="btn block" style="margin-top:18px" onclick="onboardSave()">Continue</button></div></div>`;
+}
+async function onboardSave(){
+  const row = bizRow();
+  if(!row.company){ toast('Enter your business name', true); return; }
+  if(row.phone && row.phone.length !== 10){ toast('Enter a 10-digit cell number', true); return; }
+  row.id = ME.id; row.email = ME.email || '';
+  $('obBtn').disabled = true;
+  const { error } = await db.from('leads_businesses').insert(row);
+  if(error){ toast(error.message, true); $('obBtn').disabled = false; return; }
+  boot();
+}
+async function signOut(){ await db.auth.signOut(); location.href = '/'; }
+
+/* ---------- Admin: industries (Rich's ongoing dropdown) ---------- */
+function adminHtml(){
+  return `<div class="row" style="justify-content:space-between;margin-bottom:10px">
+      <div><div style="font-weight:800;font-size:18px">Industries</div>
+      <div class="small muted">Each one sets a stand’s headline, button, tap choices and follow-up text.</div></div>
+      <button class="btn sm" onclick="indForm()">+ Add</button></div>
+    <div id="indBox"></div>
+    ${INDUSTRIES.map(i => `<div class="card">
+      <div class="row"><div class="grow"><div style="font-weight:800">${esc(i.name)} ${i.active ? '' : '<span class="tag">Hidden</span>'}</div>
+        <div class="small muted">“${esc(i.headline)}” · button “${esc(i.button_text)}”</div>
+        <div style="margin-top:6px">${(i.interests||[]).map(x => `<span class="tag o">${esc(x)}</span>`).join('')}</div>
+        ${(i.spec_fields||[]).length ? `<div class="small muted" style="margin-top:4px">Specs: ${esc(i.spec_fields.join(' · '))}</div>` : ''}</div>
+      <button class="btn sm ghost" onclick="indForm('${i.id}')">✏️ Edit</button></div></div>`).join('')}`;
+}
+function indForm(id){
+  const i = INDUSTRIES.find(x => x.id === id) || { name:'', headline:'Want more info?', button_text:'Text Me Info', interests:[], spec_fields:[], followup:'Hi {name}, this is {rep} with {company}. Thanks for stopping by! ', sort:100, active:true };
+  $('indBox').innerHTML = `<div class="card" style="border:2px solid var(--orange)">
+    <label class="f">Name (shows in the dropdown)</label><input id="iName" class="i" value="${esc(i.name)}" placeholder="Motorcycles">
+    <label class="f">Headline on the stand</label><input id="iHead" class="i" value="${esc(i.headline)}">
+    <label class="f">Big button wording</label><input id="iBtn" class="i" value="${esc(i.button_text)}">
+    <label class="f">Tap choices (comma between)</label><input id="iInt" class="i" value="${esc((i.interests||[]).join(', '))}" placeholder="Price, Financing, Test ride">
+    <label class="f">Save button wording</label><input id="iSave" class="i" value="${esc(i.save_label||'Save This')}" placeholder="Save This RV">
+    <label class="f">Spec boxes on each stand (comma between)</label><input id="iSpec" class="i" value="${esc((i.spec_fields||[]).join(', '))}" placeholder="Length, Sleeps, Slide-outs, Fuel">
+    <label class="f">Follow-up text template</label><textarea id="iFol" class="i">${esc(i.followup)}</textarea>
+    <div class="small muted">Fills in: {name} {rep} {company} {stand} {show}. What they tapped is added at the end automatically.</div>
+    <div class="row" style="gap:10px">
+      <div style="width:110px"><label class="f">Order</label><input id="iSort" class="i" type="number" value="${i.sort}"></div>
+      <label style="display:flex;gap:8px;align-items:center;margin-top:30px;font-weight:600"><input id="iOn" type="checkbox" ${i.active?'checked':''} style="width:20px;height:20px"> Show in dropdown</label></div>
+    <div class="row" style="margin-top:14px;gap:8px">
+      <button class="btn" onclick="indSave('${id||''}')">Save</button>
+      <button class="btn ghost" onclick="$('indBox').innerHTML=''">Cancel</button></div></div>`;
+  $('indBox').scrollIntoView({ behavior:'smooth' });
+}
+async function indSave(id){
+  const row = { name: $('iName').value.trim(), headline: $('iHead').value.trim() || 'Want more info?',
+    button_text: $('iBtn').value.trim() || 'Text Me Info',
+    interests: $('iInt').value.split(',').map(s => s.trim()).filter(Boolean).slice(0,12),
+    spec_fields: $('iSpec').value.split(',').map(s => s.trim()).filter(Boolean).slice(0,12),
+    save_label: $('iSave').value.trim() || 'Save This',
+    followup: $('iFol').value.trim(), sort: parseInt($('iSort').value,10) || 100, active: $('iOn').checked };
+  if(!row.name){ toast('Name it', true); return; }
+  const r = id ? await db.from('leads_industries').update(row).eq('id', id) : await db.from('leads_industries').insert(row);
+  if(r.error){ toast(r.error.message, true); return; }
+  await loadAll(); render(); toast('✓ Saved');
+}
+
+/* ================= BOOT ================= */
+async function boot(){
+  if(Q.get('l')) return loadMyList(Q.get('l'));
+  const token = Q.get('s');
+  if(token) return loadStand(token);
+  const { data:{ session } } = await db.auth.getSession();
+  if(!session) return renderLanding(Q.get('login') ? 'login' : '');
+  ME = session.user;
+  const [b, ind, adm] = await Promise.all([
+    db.from('leads_businesses').select('*').eq('id', ME.id).maybeSingle(),
+    db.from('leads_industries').select('*').order('sort').order('name'),
+    db.rpc('leads_is_admin')
+  ]);
+  INDUSTRIES = ind.data || [];
+  IS_ADMIN = adm.data === true;
+  if(!b.data) return renderOnboarding();
+  BIZ = b.data;
+  await loadAll();
+  render();
+}
+db.auth.onAuthStateChange((ev) => { if(ev === 'PASSWORD_RECOVERY'){ const p = prompt('Enter a new password (6+ characters)'); if(p) db.auth.updateUser({ password: p }).then(r => toast(r.error ? r.error.message : '✓ Password updated', !!r.error)); } });
+boot();
+</script>
+</body>
+</html>
