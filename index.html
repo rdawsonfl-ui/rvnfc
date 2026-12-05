@@ -200,7 +200,7 @@ function renderStand(){
     ${unitHtml(d)}
     ${d.video_url ? videoHtml(d.video_url) : ''}
     <div id="saveBox">${saveBoxHtml()}</div>
-    <button class="btn ghost block" style="margin-top:8px" onclick="shareStand()">📤 Send to my spouse / a friend</button>
+    <button class="btn ghost block" style="margin-top:8px" onclick="shareStand()">📤 Share This RV</button>
     ${d.link_url ? `<a class="btn ghost block" style="margin-top:12px" href="${esc(d.link_url)}" target="_blank" rel="noopener">See full details →</a>` : ''}
 
     <div class="card" style="margin-top:16px" id="stForm">
