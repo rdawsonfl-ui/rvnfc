@@ -520,9 +520,9 @@ function renderLanding(mode){
     <h2>How it works</h2>
     <div class="lp-grid">
       <div class="lp-feat"><b>1. Set a stand in every RV</b><span>Each RV on the show floor or your lot gets its own tap stand, named after the unit it’s in.</span></div>
-      <div class="lp-feat"><b>2. Visitors tap and pick</b><span>Price, financing, trade-in… they tap what they want and leave their cell. Ten seconds, no typing a form.</span></div>
-      <div class="lp-feat"><b>3. Your list fills up live</b><span>Every lead shows the model they were standing at, the show, and what they asked about.</span></div>
-      <div class="lp-feat"><b>4. Follow up from your phone</b><span>Tap Text next to a lead and a ready message opens in your own Messages app. Download the list any time.</span></div>
+      <div class="lp-feat"><b>2. Visitors tap, it’s saved</b><span>One tap opens the RV and saves it to their own list. No app, no login. They can ♡ the ones they love.</span></div>
+      <div class="lp-feat"><b>3. They ask, you get the lead</b><span>They pick Price, Financing, Trade-in… and leave their cell, or tap Text Me This RV to text you straight from their phone.</span></div>
+      <div class="lp-feat"><b>4. Follow up from your phone</b><span>Every lead shows the RV, the show and what they asked about. Tap Text and a ready message opens in your own Messages app.</span></div>
     </div>
 
     <h2>Built for RV shows and dealer lots</h2>
@@ -592,7 +592,7 @@ async function loadAll(){
 }
 
 function shell(inner){
-  const tabs = [['leads','Leads'],['stands','Stands'],['shows','Shows'],['settings','Settings']];
+  const tabs = [['leads','Leads'],['stands','Stands'],['shows','Shows'],['settings','Settings'],['help','How it works']];
   if(IS_ADMIN) tabs.push(['admin','Industries']);
   APP.innerHTML = `
   <div class="topbar"><div class="wide"><a class="logo" href="/">RV<b>NFC</b></a>
@@ -610,6 +610,7 @@ function render(){
   if(TAB === 'stands') return shell(standsHtml());
   if(TAB === 'shows') return shell(showsHtml());
   if(TAB === 'settings') return shell(settingsHtml());
+  if(TAB === 'help') return shell(helpHtml());
   if(TAB === 'admin') return shell(adminHtml());
 }
 const evName = id => (EVENTS.find(e => e.id === id) || {}).name || '';
@@ -936,6 +937,31 @@ async function standSave(id){
 }
 
 /* ---------- Shows ---------- */
+/* How it works — dealer guide (Dec 6 2026), laid out like ForSaleNFC's. */
+function helpHtml(){
+  const step = (n, t, body) => `<div class="row" style="align-items:flex-start;gap:12px;margin-top:16px">
+      <div style="flex:none;width:30px;height:30px;border-radius:50%;background:var(--orange);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center">${n}</div>
+      <div style="min-width:0"><div style="font-weight:800;font-size:16px">${t}</div><div class="small" style="line-height:1.5;margin-top:3px">${body}</div></div></div>`;
+  const sec = (title, sub, inner) => `<div class="card"><div style="font-weight:800;font-size:18px">${title}</div>${sub ? `<div class="small muted" style="margin-top:4px">${sub}</div>` : ''}${inner}</div>`;
+  const link = (t, k) => `<a href="#" onclick="go('${k}');return false" style="font-weight:700">${t}</a>`;
+  return sec('Get set up', 'About 5 minutes, then about a minute per RV.',
+      step(1, 'Fill in your business', `On the ${link('Settings','settings')} tab, add your business name, your name and your <b>cell number</b>. Visitors' “Text Me This RV” texts go to that cell.`)
+    + step(2, 'Add your show', `On the ${link('Shows','shows')} tab, add the show and its dates so your leads are grouped by show. Selling on your lot? Skip this and pick “No show” on each stand.`)
+    + step(3, 'Add a stand for each RV', `On the ${link('Stands','stands')} tab, tap <b>+ New stand</b>. Enter the RV (for example “2025 Grand Design Imagine 22RB”), pick the show, and add the price and stock #. Tap <b>Save stand</b>.`)
+    + step(4, 'Add photos and a video', `Under Photos, tap <b>📷 Take</b> to use your camera, <b>🖼 Choose</b> to pick from your phone, or <b>📋 Paste</b> to paste a photo you've copied. Up to 12; tap <b>Main</b> on the one you want first. A short walkaround video is optional. Use only photos you have permission to use.`)
+    + step(5, 'Write the link to the stand', `On the stand, tap <b>📋 Copy tag link</b>. Open the free <b>NFC Tools</b> app → <b>Write</b> → <b>Add a record</b> → <b>URL</b> → paste → save the record → hold the stand to your phone → <b>Write</b>.`)
+    + step(6, 'Test it', `Tap the stand with your phone. Want to look without counting a tap? Add <b>&amp;preview=1</b> to the end of the link; nothing is saved in preview.`))
+  + sec('What visitors see when they tap', 'No app and no login. It opens in their phone’s browser.',
+      step('✓', 'The RV is saved for them', `The page opens and the RV is already on their <b>My Saved List</b>. Every stand they tap at the show goes on the same list, from any dealer. They can tap <b>♡ Favorite</b> on the ones they love, and <b>Text myself my list</b> so they can find it after the show.`)
+    + step('✓', 'They ask for info', `They tap what they want to know (Price, Financing, Trade-in…), enter their cell and tap the button. That's a lead on your ${link('Leads','leads')} tab. After that, any other stand of yours they tap is logged to them automatically.`)
+    + step('✓', 'Or they text you', `<b>💬 Text Me This RV</b> opens their texting app with a message about that RV, addressed to your cell. They hit Send and you have their number. These go to your phone, not the Leads tab.`)
+    + step('✓', 'They share it', `<b>Share This RV</b> sends it to a spouse or friend.`))
+  + sec('After the show', '',
+      step('→', 'Follow up', `On ${link('Leads','leads')}, pick the show or stand. Tap <b>Text</b> and a ready message opens in your own Messages app; it's marked ✓ Texted. Tap <b>Download CSV</b> to put the list in your CRM.`)
+    + step('→', 'See which RVs pulled people in', `Each stand shows <b>taps</b> (times opened), <b>people</b> (phones that saved it), <b>♥</b> (people who marked it a favorite) and <b>leads</b>. Lots of ♥ but few leads usually means the price needs work.`)
+    + step('→', 'Move a stand to another RV', `Edit the stand and change the RV, photos and price. The next tap shows the new unit, so there's no need to rewrite the tag.`))
+  + `<div class="card small muted" style="text-align:center">Questions? Email <a href="mailto:info@rvnfc.com" style="font-weight:700">info@rvnfc.com</a></div>`;
+}
 function showsHtml(){
   return `<div class="card">
       <div style="font-weight:800;font-size:17px">Add a show</div>
