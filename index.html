@@ -593,7 +593,9 @@ function shell(inner){
   if(IS_ADMIN) tabs.push(['admin','Industries']);
   APP.innerHTML = `
   <div class="topbar"><div class="wide"><a class="logo" href="/">RV<b>NFC</b></a>
-    <div class="small muted" style="text-align:right;max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(BIZ.company || ME.email)}</div></div></div>
+    <div class="row" style="gap:12px;justify-content:flex-end;max-width:65%;min-width:0">
+      <div class="small muted" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0">${esc(BIZ.company || ME.email)}</div>
+      <button class="btn sm ghost" style="flex:none" onclick="signOut()">Sign out</button></div></div></div>
   <div class="wide">
     <div class="tabs">${tabs.map(([k,l]) => `<button class="${TAB===k?'on':''}" onclick="go('${k}')">${l}</button>`).join('')}</div>
     <div id="pane" style="padding-bottom:60px">${inner}</div>
