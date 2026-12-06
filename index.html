@@ -213,9 +213,6 @@ function renderStand(){
       <input id="stPhone" class="i" type="tel" inputmode="tel" autocomplete="tel" placeholder="(555) 555-5555">
       <label class="f">First name <span class="muted" style="font-weight:400">(optional)</span></label>
       <input id="stName" class="i" autocomplete="given-name" placeholder="First name">
-      ${d.giveaway ? `<label style="display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-weight:600;cursor:pointer">
-        <input id="stGive" type="checkbox" checked style="width:22px;height:22px;flex:none;margin:0;accent-color:var(--orange)">
-        <span>🎁 ${esc(d.giveaway)}</span></label>` : ''}
       <button id="stBtn" class="btn green block" style="margin-top:16px;font-size:17px;padding:15px" onclick="stSubmit()">${esc(d.button_text)}</button>
       <div id="stMsg" class="muted small" style="margin-top:10px;line-height:1.4;text-align:center">
         By tapping, you agree ${esc(d.company || 'this business')} may text you about this. Msg &amp; data rates may apply. Reply STOP anytime.</div>`}
@@ -452,7 +449,7 @@ async function stSubmit(){
   if(ph.length !== 10){ stSay('Please enter a 10-digit cell number.', true); $('stPhone').focus(); return; }
   if(PREVIEW){ stSay('Preview only: nothing was saved.'); return; }
   const p = { p_token: d.token, p_phone: ph, p_name: ($('stName').value||'').trim(),
-              p_interests: [...ST_PICKS], p_giveaway: !!($('stGive') && $('stGive').checked) };
+              p_interests: [...ST_PICKS], p_giveaway: false };
   const b = $('stBtn'); b.disabled = true; b.textContent = 'Sending…';
   let r = null;
   try{ r = await sendLead(p); }
