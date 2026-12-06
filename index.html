@@ -783,7 +783,51 @@ function sfDrawPics(){
       <img src="${esc(u)}" style="width:72px;height:72px;object-fit:cover;border-radius:8px;display:block;${i===0?'outline:3px solid var(--orange)':''}">
       <button onclick="SF_PHOTOS.splice(${i},1);sfDrawPics()" style="position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:50%;border:0;background:var(--navy);color:#fff;font-weight:800;cursor:pointer">×</button>
       ${i>0?`<button onclick="SF_PHOTOS.unshift(SF_PHOTOS.splice(${i},1)[0]);sfDrawPics()" style="position:absolute;bottom:2px;left:2px;font-size:10px;border:0;border-radius:4px;background:rgba(0,0,0,.65);color:#fff;padding:2px 4px;cursor:pointer">Main</button>`:''}
-    </div>`).join('') + (SF_PHOTOS.length < 12 ? `<label class="btn sm ghost" style="cursor:pointer;height:72px">📷 Add<input type="file" accept="image/*" multiple class="hide" onchange="sfUpload(this)"></label>` : '');
+    </div>`).join('') + (SF_PHOTOS.length < 12 ? `<div class="row" style="gap:6px;flex-wrap:wrap;width:100%">
+      <label class="btn sm ghost" style="cursor:pointer">📷 Take<input type="file" accept="image/*" capture="environment" class="hide" onchange="sfUpload(this)"></label>
+      <label class="btn sm ghost" style="cursor:pointer">🖼 Choose<input type="file" accept="image/*" multiple class="hide" onchange="sfUpload(this)"></label>
+      <button type="button" class="btn sm ghost" onclick="sfPasteClick()">📋 Paste</button></div>
+      <input type="text" id="sfPasteBox" style="display:none;width:100%;margin-top:4px" placeholder="Press and hold here, then tap Paste (or Ctrl+V)" onpaste="sfOnPaste(event)" oninput="sfOnPasteText(this)">` : '');
+}
+/* Paste a copied photo (same as ForSaleNFC): read the clipboard where the
+   browser allows it, otherwise show a box to press-and-hold → Paste. A pasted
+   image is uploaded like any other; a pasted photo web address is used as-is. */
+async function sfPasteClick(){
+  try{
+    if(navigator.clipboard && navigator.clipboard.read){
+      const items = await navigator.clipboard.read();
+      for(const it of items){
+        const t = (it.types||[]).find(x => x.indexOf('image/') === 0);
+        if(t){ const blob = await it.getType(t); return sfUploadFiles([new File([blob], 'pasted', { type: t })]); }
+      }
+      for(const it of items){
+        if((it.types||[]).indexOf('text/plain') >= 0){
+          const txt = ((await (await it.getType('text/plain')).text()) || '').trim();
+          if(sfAddUrl(txt)) return;
+        }
+      }
+      toast('No photo on the clipboard. Copy a photo first.', true); return;
+    }
+  }catch(e){ /* refused or unsupported: fall back to the paste box */ }
+  const box = $('sfPasteBox'); if(box){ box.style.display = ''; box.value = ''; box.focus(); }
+  toast('Press and hold the box, then tap Paste');
+}
+function sfOnPaste(e){
+  const items = (e.clipboardData && e.clipboardData.items) ? e.clipboardData.items : [];
+  for(let i = 0; i < items.length; i++){
+    if(items[i].type && items[i].type.indexOf('image') === 0){
+      const f = items[i].getAsFile();
+      if(f){ e.preventDefault(); sfUploadFiles([f]); return; }
+    }
+  }
+}
+function sfOnPasteText(el){ sfAddUrl(el.value); }
+function sfAddUrl(txt){
+  const u = String(txt||'').trim();
+  if(!/^https?:\/\/\S+$/i.test(u)) return false;
+  if(SF_PHOTOS.length >= 12){ toast('12 photos max. Remove one first.', true); return true; }
+  sfSpecsKeep(); SF_PHOTOS.push(u); sfDrawPics(); toast('✓ Photo added');
+  return true;
 }
 function sfDrawVid(){
   const el = $('sfVid'); if(!el) return;
@@ -829,8 +873,9 @@ function sfDrawSpecs(){
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${keys.map(k => `<div><div class="small muted" style="font-weight:600;margin-bottom:3px">${esc(k)}</div>
       <input class="i" data-spec="${esc(k)}" value="${esc(SF_SPECS[k]||'')}"></div>`).join('')}</div>` : '';
 }
-async function sfUpload(inp){
-  const files = [...(inp.files||[])].slice(0, 12 - SF_PHOTOS.length); if(!files.length) return;
+function sfUpload(inp){ const f = [...(inp.files||[])]; inp.value = ''; return sfUploadFiles(f); }
+async function sfUploadFiles(list){
+  const files = [...(list||[])].slice(0, 12 - SF_PHOTOS.length); if(!files.length) return;
   sfSpecsKeep();
   toast('Uploading ' + files.length + ' photo' + (files.length>1?'s':'') + '…');
   for(const f of files){
