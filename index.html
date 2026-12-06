@@ -180,6 +180,7 @@ async function loadStand(token){
   try{ lsSet('lnfc_last', JSON.stringify({ t: d.token, title: d.title || '' })); }catch(e){}
   renderStand();
   flushQueue();
+  if(!PREVIEW){ autoSave(); knownVisitor(); }
 }
 
 function renderStand(){
@@ -287,46 +288,66 @@ async function shareStand(){
     location.href = selfSmsHref(text + ' ' + url);
   }
 }
+/* Tap-to-save (Dec 6 2026): opening a stand saves it to the visitor's list
+   automatically. The heart is optional and marks a favorite (rating 'love'),
+   which is the "liked it, not just looked" signal the dealer sees. */
+function favSet(){ try{ return new Set(JSON.parse(lsGet('lnfc_fav') || '[]')); }catch(e){ return new Set(); } }
+function favPut(set){ lsSet('lnfc_fav', JSON.stringify([...set])); }
 function saveBoxHtml(){
-  const d = ST, saved = savedSet().has(d.token), n = savedSet().size, label = d.save_label || 'Save This';
-  return `<button id="saveBtn" class="btn block ${saved ? 'green' : 'ghost'}" style="margin-top:14px;${saved ? '' : 'border-color:var(--orange);color:var(--orange-d)'}" onclick="toggleSave()">
-      ${saved ? '♥ Saved ✓' : '♡ ' + esc(label)}</button>
+  const d = ST, saved = savedSet().has(d.token), n = savedSet().size, fav = favSet().has(d.token);
+  return `<div class="row" style="gap:8px;margin-top:14px;align-items:stretch">
+      <div style="flex:1;display:flex;align-items:center;justify-content:center;padding:10px 12px;border-radius:8px;background:${saved ? '#eaf7ee' : '#fff'};border:1px solid ${saved ? 'var(--green)' : 'var(--border)'};font-weight:700;color:${saved ? 'var(--green)' : 'var(--muted, #667)'}">
+        ${PREVIEW ? 'Saving is off in preview' : saved ? '✓ Saved to your list' : 'Saving…'}</div>
+      <button id="favBtn" class="btn ${fav ? 'green' : 'ghost'}" style="flex:none;min-width:130px;${fav ? '' : 'border-color:var(--orange);color:var(--orange-d)'}" onclick="toggleFav()" ${saved ? '' : 'disabled'}>
+        ${fav ? '♥ Favorite' : '♡ Favorite'}</button></div>
     ${n ? `<a href="/?l=${encodeURIComponent(myList())}" class="row" style="justify-content:space-between;margin-top:8px;padding:10px 12px;background:#fff;border:1px solid var(--border);border-radius:8px;text-decoration:none;color:var(--navy);font-weight:700">
-      <span>♥ My Saved List (${n})</span><span style="color:var(--orange)">View ›</span></a>` : ''}`;
+      <span>♥ My Saved List (${n})</span><span style="color:var(--orange)">View ›</span></a>` : ''}
+    ${n && !lsGet('lnfc_linked') ? `<a href="${selfSmsHref('My saved list: ' + listUrl(myList()))}" onclick="lsSet('lnfc_linked','1')" class="small" style="display:block;text-align:center;margin-top:8px;font-weight:700;color:var(--orange-d)">💬 Text myself my list so I don’t lose it</a>` : ''}`;
 }
-async function toggleSave(){
-  const d = ST, set = savedSet(), was = set.has(d.token);
-  if(PREVIEW){ toast('Preview: saving is off'); return; }
-  const b = $('saveBtn'); if(b) b.disabled = true;
-  try{
-    if(was){
-      const { error } = await db.rpc('leads_list_unsave', { p_list: myList(), p_stand_token: d.token });
-      if(error) throw error;
-      set.delete(d.token);
-    } else {
+async function autoSave(){
+  const d = ST, set = savedSet();
+  if(set.has(d.token)) return;
+  for(let tries = 0; tries < 3; tries++){
+    try{
       const { data, error } = await db.rpc('leads_list_save', { p_list: myList() || null, p_stand_token: d.token });
-      if(error || !data || !data.ok) throw (error || new Error('save'));
-      lsSet('lnfc_list', data.list); set.add(d.token);
-    }
-    savedPut(set);
-    $('saveBox').innerHTML = saveBoxHtml();
-    if(!was && !lsGet('lnfc_linked')) showKeepPopup();
-  }catch(e){ if(b) b.disabled = false; toast('Couldn’t save. Check your signal and try again.', true); }
+      if(!error && data && data.ok){
+        lsSet('lnfc_list', data.list); set.add(d.token); savedPut(set);
+        if(ST === d && $('saveBox')) $('saveBox').innerHTML = saveBoxHtml();
+        return;
+      }
+    }catch(e){}
+    await new Promise(r => setTimeout(r, 2000 * (tries + 1)));
+  }
+  if(ST === d && $('saveBox')) $('saveBox').innerHTML = saveBoxHtml().replace('Saving…', 'No signal. We’ll save it when you’re back online.');
 }
-function showKeepPopup(){
-  lsSet('lnfc_linked', '1');
-  const el = document.createElement('div');
-  el.id = 'keepPop';
-  el.style.cssText = 'position:fixed;inset:0;background:rgba(26,34,56,.55);z-index:50;display:flex;align-items:flex-end;justify-content:center';
-  el.innerHTML = `<div style="background:#fff;width:100%;max-width:520px;border-radius:16px 16px 0 0;padding:22px 18px 26px;text-align:center">
-    <div style="font-size:30px">♥</div>
-    <div style="font-size:19px;font-weight:800;margin-top:4px">Saved to your list</div>
-    <p class="muted" style="margin:8px 0 16px;line-height:1.45">Text yourself the link so you can find your list after the show, on any phone.</p>
-    <a class="btn block" href="${selfSmsHref('My saved list: ' + listUrl(myList()))}" onclick="setTimeout(()=>$('keepPop').remove(),300)">💬 Text myself a Link</a>
-    <button class="btn ghost block" style="margin-top:8px" onclick="$('keepPop').remove()">Not now</button></div>`;
-  document.body.appendChild(el);
+window.addEventListener('online', () => { if(ST && !PREVIEW) autoSave(); });
+async function toggleFav(){
+  const d = ST, f = favSet(), was = f.has(d.token);
+  const b = $('favBtn'); if(b) b.disabled = true;
+  const { error } = await db.rpc('leads_list_update', { p_list: myList(), p_stand_token: d.token, p_note: null, p_rating: was ? '' : 'love' });
+  if(error){ if(b) b.disabled = false; toast('Couldn’t save. Check your signal and try again.', true); return; }
+  if(was) f.delete(d.token); else f.add(d.token);
+  favPut(f);
+  $('saveBox').innerHTML = saveBoxHtml();
 }
-
+/* Returning visitor: once they've given their number to this dealer, every
+   other stand of the same dealer they tap is logged to them with no form.
+   The server only does this for a business they already opted in with; for a
+   new business the form comes up already filled in, so it's one tap. */
+async function knownVisitor(){
+  const d = ST; let me = null;
+  try{ me = JSON.parse(lsGet('lnfc_me') || 'null'); }catch(e){}
+  if(!me || !me.phone || lsGet('lnfc_done_' + d.token)) return;
+  const ph = $('stPhone'), nm = $('stName');
+  if(ph && !ph.value) ph.value = prettyPhone(me.phone);
+  if(nm && !nm.value) nm.value = me.name || '';
+  let r = null;
+  try{ const { data, error } = await db.rpc('leads_submit_known', { p_token: d.token, p_phone: me.phone, p_name: me.name || '' }); if(!error) r = data; }catch(e){}
+  if(r === 'ok' && ST === d){
+    lsSet('lnfc_done_' + d.token, '1');
+    if($('stForm')) $('stForm').innerHTML = doneHtml(d.rep_name || d.company || 'We');
+  }
+}
 let MYL = [], MYL_TOKEN = '';
 async function loadMyList(token){
   MYL_TOKEN = token;
@@ -340,8 +361,9 @@ async function loadMyList(token){
   }
   // this phone now owns this list
   lsSet('lnfc_list', token);
-  MYL = items || [];
+  MYL = (items || []).slice().sort((a,b) => (b.rating === 'love') - (a.rating === 'love'));
   savedPut(new Set(MYL.map(x => x.token)));
+  favPut(new Set(MYL.filter(x => x.rating === 'love').map(x => x.token)));
   renderMyList();
 }
 function renderMyList(){
@@ -370,7 +392,7 @@ function renderMyList(){
             ${tel.length===10 ? `<a class="btn sm" href="tel:+1${tel}">📞 Call</a><a class="btn sm" href="${smsHref(tel, 'Hi, I saved the ' + x.title + ' and have a question.')}">💬 Text</a>` : ''}
             <button class="btn sm ghost" style="margin-left:auto" onclick="mlRemove(${k})">Remove</button></div>
         </div></div>`;
-    }).join('') : '<div class="card muted" style="text-align:center">Nothing saved yet. Tap an RVNFC stand and press Save.</div>'}
+    }).join('') : '<div class="card muted" style="text-align:center">Nothing saved yet. Tap any RVNFC stand and it’s saved here automatically.</div>'}
     <div class="muted small" style="text-align:center;margin-top:18px">Powered by <a href="/" style="text-decoration:none;font-weight:700">RVNFC</a></div>
   </div>`;
 }
@@ -378,7 +400,9 @@ async function mlRate(k, v){
   const x = MYL[k]; const nv = x.rating === v ? '' : v;
   const { error } = await db.rpc('leads_list_update', { p_list: MYL_TOKEN, p_stand_token: x.token, p_note: null, p_rating: nv });
   if(error){ toast('Couldn’t save', true); return; }
-  x.rating = nv || null; renderMyList();
+  x.rating = nv || null;
+  const f = favSet(); if(nv === 'love') f.add(x.token); else f.delete(x.token); favPut(f);
+  renderMyList();
 }
 async function mlNote(k, v){
   const x = MYL[k]; if((x.note||'') === v) return;
@@ -435,6 +459,7 @@ async function stSubmit(){
   catch(e){ const q = queueGet(); q.push(p); queueSet(q); r = 'queued'; }
   if(r === 'ok' || r === 'queued'){
     lsSet('lnfc_done_' + d.token, '1');
+    lsSet('lnfc_me', JSON.stringify({ phone: ph, name: p.p_name }));
     $('stForm').innerHTML = doneHtml(d.rep_name || d.company || 'We');
     return;
   }
@@ -610,7 +635,7 @@ function leadsHtml(){
   </div>
   <div class="row" style="margin-bottom:12px">
     <div class="stat"><b>${taps}</b><span class="small muted">Taps</span></div>
-    <div class="stat"><b>${saves}</b><span class="small muted">Saves</span></div>
+    <div class="stat"><b>${saves}</b><span class="small muted">People</span></div>
     <div class="stat"><b>${list.length}</b><span class="small muted">Leads</span></div>
     <div class="stat"><b style="color:var(--orange)">${fresh}</b><span class="small muted">Not texted yet</span></div>
   </div>
@@ -689,7 +714,7 @@ function standsHtml(){
             <div class="small muted">${esc(ind ? ind.name : '')}${s.event_id ? ' · ' + esc(evName(s.event_id)) : ''}</div>
             ${s.video_url ? '<span class="tag">🎥 Video</span>' : ''}
             ${s.price ? `<div class="small" style="font-weight:700;color:var(--green)">${money(s.price)}${s.stock_no ? ' · #' + esc(s.stock_no) : ''}</div>` : ''}
-            <div class="small" style="margin-top:3px"><b>${s.tap_count||0}</b> taps · <b>${Number((SSTATS[s.id]||{}).saves||0)}</b> saves · <b>${s.share_count||0}</b> shared · <b>${n}</b> leads</div>
+            <div class="small" style="margin-top:3px"><b>${s.tap_count||0}</b> taps · <b>${Number((SSTATS[s.id]||{}).saves||0)}</b> people · <b>${Number((SSTATS[s.id]||{}).love||0)}</b> ♥ · <b>${s.share_count||0}</b> shared · <b>${n}</b> leads</div>
             ${(SSTATS[s.id] && (+SSTATS[s.id].love || +SSTATS[s.id].maybe || +SSTATS[s.id].nope)) ? `<div class="small muted" style="margin-top:2px">♥ ${+SSTATS[s.id].love} love · 🤔 ${+SSTATS[s.id].maybe} maybe · ✕ ${+SSTATS[s.id].nope} not for me</div>` : ''}
           </div></div>
         <div class="small muted" style="margin-top:8px;word-break:break-all">Tag link: ${esc(standUrl(s.token))}</div>

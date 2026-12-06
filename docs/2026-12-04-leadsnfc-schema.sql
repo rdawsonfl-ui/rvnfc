@@ -205,3 +205,8 @@ where not exists (select 1 from public.leads_industries);
 -- Dec 4 2026, migration leadsnfc_stand_video: leads_stands.video_url (uploaded
 -- file in public bucket leads-videos, 50 MB cap, owner-folder write policies;
 -- or a pasted YouTube/Vimeo/Facebook link). leads_get_stand returns it.
+
+-- Dec 6 2026 (migration leads_submit_known): returning-visitor auto-log.
+-- Logs a lead with no form ONLY if this phone already opted in with the same
+-- business; returns 'new_business' otherwise. Granted to anon.
+-- create or replace function public.leads_submit_known(p_token text, p_phone text, p_name text default '') returns text ...
