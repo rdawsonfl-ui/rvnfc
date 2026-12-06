@@ -507,7 +507,6 @@ function renderLanding(mode){
     <div class="lp-grid">
       <div class="lp-feat"><b>Know what they want</b><span>A phone number plus “Financing” is a hotter lead than a name on a clipboard.</span></div>
       <div class="lp-feat"><b>See which RVs get attention</b><span>Taps and leads per stand show which floor plans people actually stopped at.</span></div>
-      <div class="lp-feat"><b>Giveaways built in</b><span>Turn on a drawing and watch sign-ups climb. Entries are marked on each lead.</span></div>
       <div class="lp-feat"><b>Leads grouped by show</b><span>After the weekend, open just that show’s list, or download it for your CRM.</span></div>
     </div>
     <div style="text-align:center;margin:26px 0 6px"><button class="btn" onclick="renderLanding('signup')">Start free</button></div>
@@ -739,8 +738,6 @@ function standForm(id){
     <input id="sfWar" class="i" value="${esc(s.warranty||'')}" placeholder="1-yr bumper to bumper · 5-yr structural">
     <label class="f">Key features <span class="muted" style="font-weight:400">(one per line)</span></label>
     <textarea id="sfFeat" class="i" placeholder="Full-body paint&#10;King bed&#10;Washer/dryer">${esc(s.features||'')}</textarea>
-    <label class="f">Giveaway <span class="muted" style="font-weight:400">(optional — leave blank for none)</span></label>
-    <input id="sfGive" class="i" value="${esc(s.giveaway)}" placeholder="Enter to win a $250 camping gift card">
     <label class="f">Link to full details <span class="muted" style="font-weight:400">(optional)</span></label>
     <input id="sfLink" class="i" value="${esc(s.link_url)}" placeholder="https://yourdealership.com/inventory/...">
     ${id ? `<label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-weight:600"><input id="sfOn" type="checkbox" ${s.active?'checked':''} style="width:20px;height:20px"> Stand is on</label>` : ''}
@@ -847,7 +844,7 @@ async function standSave(id){
   const row = {
     title: $('sfTitle').value.trim(), subtitle: $('sfSub').value.trim(),
     industry_id: $('sfInd').value || null, event_id: $('sfEv').value || null,
-    giveaway: $('sfGive').value.trim(), link_url: $('sfLink').value.trim(),
+    giveaway: '', link_url: $('sfLink').value.trim(),
     photos: SF_PHOTOS.slice(0,12), photo_url: SF_PHOTOS[0] || '',
     price: parseInt(($('sfPrice').value||'').replace(/[^\d]/g,''),10) || null,
     was_price: parseInt(($('sfWas').value||'').replace(/[^\d]/g,''),10) || null,
