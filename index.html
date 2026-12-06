@@ -215,7 +215,10 @@ function renderStand(){
       <input id="stName" class="i" autocomplete="given-name" placeholder="First name">
       <button id="stBtn" class="btn green block" style="margin-top:16px;font-size:17px;padding:15px" onclick="stSubmit()">${esc(d.button_text)}</button>
       <div id="stMsg" class="muted small" style="margin-top:10px;line-height:1.4;text-align:center">
-        By tapping, you agree ${esc(d.company || 'this business')} may text you about this. Msg &amp; data rates may apply. Reply STOP anytime.</div>`}
+        By tapping, you agree ${esc(d.company || 'this business')} may text you about this. Msg &amp; data rates may apply. Reply STOP anytime.</div>
+      ${digits(d.phone).length >= 10 ? `<div class="muted small" style="text-align:center;margin:16px 0 8px">or skip the typing</div>
+      <a class="btn ghost block" style="font-size:16px;padding:13px;border-color:var(--orange);color:var(--orange-d)"
+         href="${smsHref(d.phone, 'Hi, I’m interested in the ' + d.title + (d.stock_no ? ' (Stock #' + d.stock_no + ')' : '') + '. Please send me info.')}">💬 Text Me This RV</a>` : ''}`}
     </div>
     <div class="muted small" style="text-align:center;margin-top:18px">Powered by <a href="/" style="text-decoration:none;font-weight:700">RVNFC</a></div>
   </div>`;
