@@ -105,13 +105,24 @@
   .lp-stand:hover{transform:translateY(-4px)}
   .lp-stand img{display:block;width:100%;height:auto}
   .lp-stand-cap{display:block;text-align:center;font-size:12.5px;font-weight:700;color:var(--muted);margin-top:4px}
-  @media(min-width:760px){.lp-grid{grid-template-columns:1fr 1fr}}
+  .lp-taps{display:flex;flex-direction:column;align-items:center;gap:22px;width:100%}
+  .lp-cardlink{display:block;width:100%;max-width:250px;text-decoration:none;color:#111;transition:transform .15s}
+  .lp-cardlink:hover{transform:translateY(-4px)}
+  .lp-card{aspect-ratio:85.6/54;background:#fff;border:1px solid #d9dce2;border-radius:12px;box-shadow:0 10px 26px rgba(0,0,0,.18);padding:12px 14px;display:flex;flex-direction:column;justify-content:space-between;transform:rotate(-3deg);font-family:inherit}
+  .lp-card .co{font-weight:800;font-size:13px;letter-spacing:1.5px}
+  .lp-card .mid{display:flex;align-items:center;gap:10px}
+  .lp-card .mid b{font-size:15px;line-height:1.15}
+  .lp-card .bot{display:flex;justify-content:space-between;align-items:flex-end;font-size:11px}
+  .lp-two{display:grid;grid-template-columns:1fr;gap:12px}
+  .lp-two .lp-feat{border-width:2px}
+  @media(min-width:760px){.lp-grid{grid-template-columns:1fr 1fr}.lp-two{grid-template-columns:1fr 1fr}}
   @media(min-width:900px){
     .lp-hero{display:grid;grid-template-columns:auto 1fr;column-gap:70px;align-items:center;padding-top:34px}
     .lp-phone{zoom:1.3}
     .lp-h1,.lp-sub{text-align:left}.lp-h1{font-size:44px}
     .lp-ctas,.lp-bullets{justify-content:flex-start}
     .lp-stand{margin:8px 0 0;max-width:270px}
+    .lp-taps{flex-direction:row;align-items:center;justify-content:flex-start;gap:34px}.lp-cardlink{max-width:270px}
   }
 
   /* unit details on the stand page */
@@ -495,6 +506,13 @@ function phoneMock(){
       </div>
     </div></div></div>`;
 }
+/* Home page buyer card: black and white like a card printed on the Evolis. */
+function lpCard(){
+  const nfc = `<svg width="34" height="34" viewBox="0 0 34 34" fill="none" stroke="#111" stroke-width="2.6" stroke-linecap="round" style="flex:none"><path d="M9 11c3 3.5 3 8.5 0 12"/><path d="M14.5 7.5c5 5.5 5 13.5 0 19"/><path d="M20 4c7 7.5 7 18.5 0 26"/></svg>`;
+  return `<div class="lp-card"><div class="co">DEMO RV CENTER</div>
+    <div class="mid">${nfc}<b>Tap your phone here<br>for your RVs</b></div>
+    <div class="bot"><span><b style="font-size:12px">Rich</b> · Sales<br>(518) 307-7232</span><span style="font-weight:800;letter-spacing:.5px">RV<span style="font-weight:400">NFC</span></span></div></div>`;
+}
 function renderLanding(mode){
   if(mode){
     APP.innerHTML = `<div class="topbar"><div class="wide"><a class="logo" href="/">RV<b>NFC</b></a></div></div>
@@ -507,8 +525,8 @@ function renderLanding(mode){
   <div class="lp-hero">
     ${phoneMock()}
     <div style="display:flex;flex-direction:column;gap:18px"><div>
-      <h1 class="lp-h1">Turn every RV show visitor into a lead.</h1>
-      <p class="lp-sub">Visitors tap a stand with their phone, pick what they want to know, and leave their number. You get a list ready to text, by show and by floor plan.</p>
+      <h1 class="lp-h1">A stand in every RV. A card for every buyer.</h1>
+      <p class="lp-sub">Visitors tap a stand with their phone and leave their number. Serious buyers get a card with their salesman and the RVs they looked at. You see who’s still shopping, on the lot and at shows.</p>
     </div>
     <div style="display:flex;flex-direction:column;gap:12px">
       <div class="lp-ctas">
@@ -517,7 +535,10 @@ function renderLanding(mode){
       </div>
       <div class="small" style="text-align:inherit">Already have an account? <a href="/?login=1" style="font-weight:700">Log in</a></div>
       <div class="lp-bullets"><span class="lp-bullet"><b>✓</b> No app</span><span class="lp-bullet"><b>✓</b> No forms</span><span class="lp-bullet"><b>✓</b> No badge scanner</span><span class="lp-bullet"><b>✓</b> Works on weak hall Wi-Fi</span></div>
-      <a class="lp-stand" href="/?s=demo&preview=1" aria-label="Open the demo stand"><img src="/rv-stand.webp" alt="RVNFC tap stand in a clear acrylic holder: Tap to view and save this RV" width="640" height="789" loading="lazy"><span class="lp-stand-cap">Tap the stand to try the demo</span></a>
+      <div class="lp-taps">
+        <a class="lp-stand" href="/?s=demo&preview=1" aria-label="Open the demo stand"><img src="/rv-stand.webp" alt="RVNFC tap stand in a clear acrylic holder: Tap to view and save this RV" width="640" height="789" loading="lazy"><span class="lp-stand-cap">Tap the stand to try the demo</span></a>
+        <a class="lp-cardlink" href="/?c=demo&preview=1" aria-label="Open the demo buyer card">${lpCard()}<span class="lp-stand-cap" style="margin-top:14px">Tap the card to try the demo</span></a>
+      </div>
     </div></div>
   </div>
 
@@ -530,6 +551,12 @@ function renderLanding(mode){
       <div class="lp-feat"><b>4. Follow up from your phone</b><span>Every lead shows the RV, the show and what they asked about. Tap Text and a ready message opens in your own Messages app.</span></div>
     </div>
 
+    <h2>Two ways to tap</h2>
+    <div class="lp-two">
+      <a class="lp-feat" href="/?s=demo&preview=1" style="text-decoration:none;color:inherit;border-color:var(--orange)"><b>🪧 The stand: in every RV</b><span>Catches every walk-up visitor. One tap shows the RV, saves it to their list, and gets you their number.</span><span style="display:block;margin-top:8px;font-weight:700;color:var(--orange-d)">Try the demo stand ›</span></a>
+      <a class="lp-feat" href="/?c=demo&preview=1" style="text-decoration:none;color:inherit;border-color:var(--navy)"><b>🪪 The card: for every serious buyer</b><span>The salesman hands it over after a walk-through. It shows their face, a Call and Text button, and the RVs the buyer looked at. Any stand the buyer taps goes on it too.</span><span style="display:block;margin-top:8px;font-weight:700;color:var(--orange-d)">Try the demo card ›</span></a>
+    </div>
+
     <h2>Built for RV shows and dealer lots</h2>
     <div class="lp-who">${['RV shows','RV dealer lots','Travel trailers','Fifth wheels','Motorhomes','Toy haulers'].map(x => `<span class="tag o" style="font-size:14px;padding:7px 12px">${x}</span>`).join('')}</div>
 
@@ -538,6 +565,7 @@ function renderLanding(mode){
       <div class="lp-feat"><b>Know what they want</b><span>A phone number plus “Financing” is a hotter lead than a name on a clipboard.</span></div>
       <div class="lp-feat"><b>See which RVs get attention</b><span>Taps and leads per stand show which floor plans people actually stopped at.</span></div>
       <div class="lp-feat"><b>Leads grouped by show</b><span>After the weekend, open just that show’s list, or download it for your CRM.</span></div>
+      <div class="lp-feat"><b>Know who’s still shopping</b><span>The salesman sees when a buyer opens their card again and which RVs they keep looking at, so they call the right buyer at the right time.</span></div>
     </div>
     <div style="text-align:center;margin:26px 0 6px"><button class="btn" onclick="renderLanding('signup')">Start free</button></div>
   </div>
@@ -1207,7 +1235,8 @@ function cardBuyer(){
   };
   const textBody = `Hi ${(s.name||'').split(' ')[0] || 'there'}, it’s ${d.buyer_first || 'me'}. I have a question about one of the RVs on my card.`;
   pageShell(`
-    ${PREVIEW || Q.get('as') === 'buyer' ? '<div class="tag o" style="margin-bottom:10px">Preview: this is what your buyer sees. Opens aren’t counted.</div>' : ''}
+    ${d.token === 'demo' ? '<div class="card small" style="background:#FCE9E1;border-color:#f4cdbc;margin-bottom:10px"><b>Demo card.</b> This is what a buyer sees when they tap the card their salesman gave them. <a href="/" style="font-weight:700">Back to RVNFC</a></div>'
+      : PREVIEW || Q.get('as') === 'buyer' ? '<div class="tag o" style="margin-bottom:10px">Preview: this is what your buyer sees. Opens aren’t counted.</div>' : ''}
     <div class="card" style="text-align:center;padding:20px 16px">
       <div style="display:flex;justify-content:center">${avatar(s.photo_url, s.name, 84)}</div>
       <div style="font-size:21px;font-weight:800;margin-top:10px">${esc(s.name || '')}</div>
