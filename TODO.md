@@ -5,7 +5,7 @@ RVNFC = a stand on each RV. CarsNFC = a card for each salesman. Bring over:
 
 - [ ] Stripe billing and card orders (needed before charging dealers)
 - [ ] Paste a dealer listing link to auto-fill the stand (CarsNFC `api/scrape.js`)
-- [ ] Salesman cards: a card for the buyer with the RVs that salesman showed them
+- [x] Salesman cards: a card for the buyer with the RVs that salesman showed them (Dec 7 2026, Team tab)
 - [ ] Team roles: owner / manager / salesman
 - [ ] Per-buyer tracking: which RVs a buyer reopened and how often
 - [ ] Voice greeting from the salesman

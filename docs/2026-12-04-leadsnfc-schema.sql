@@ -220,3 +220,11 @@ where not exists (select 1 from public.leads_industries);
 --   tap never fails). Owner select only.
 -- leads_sales: Mark as Sold snapshot (unit, price, buyer lead, taps, leads,
 --   listed_at). Owner full access via RLS.
+
+-- Dec 7 2026 (migration rvnfc_salesman_cards): salesman buyer cards.
+-- leads_salesmen (rep_token = secret salesman link /?rep=, no login),
+-- leads_cards (/?c=TOKEN; blank until a salesman sets it up for a buyer),
+-- leads_card_items (RVs on a card, snap = what it was when added),
+-- leads_card_events (open / view / tapped / added). leads_leads.card_id,
+-- salesman_id. Anon RPCs: leads_card_get, leads_card_setup, leads_card_add,
+-- leads_card_remove, leads_card_tap, leads_card_view, leads_rep_get.

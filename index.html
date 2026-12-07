@@ -170,7 +170,7 @@ const PREVIEW = Q.get('preview') === '1';
 async function loadStand(token){
   APP.innerHTML = '<div class="wrap" style="padding:60px 16px;text-align:center" class="muted">Loading…</div>';
   let d = null;
-  try{ const { data, error } = await db.rpc('leads_get_stand', { p_token: token, p_log: !PREVIEW && Q.get('v') !== 'l' }); if(!error) d = data; }catch(e){}
+  try{ const { data, error } = await db.rpc('leads_get_stand', { p_token: token, p_log: !PREVIEW && Q.get('v') !== 'l' && Q.get('v') !== 'c' && !myRep() }); if(!error) d = data; }catch(e){}
   if(!d){
     APP.innerHTML = `<div class="wrap" style="padding:70px 16px;text-align:center"><div class="logo" style="font-size:24px">RV<b>NFC</b></div>
       <p class="muted" style="margin-top:14px">This stand isn’t set up yet.</p></div>`;
@@ -180,7 +180,9 @@ async function loadStand(token){
   try{ lsSet('lnfc_last', JSON.stringify({ t: d.token, title: d.title || '' })); }catch(e){}
   renderStand();
   flushQueue();
-  if(!PREVIEW){ autoSave(); knownVisitor(); }
+  if(myRep()){ repStandBar(); return; }
+  if(!PREVIEW){ autoSave(); knownVisitor(); cardTaps(); }
+  if(!PREVIEW && Q.get('v') === 'c' && Q.get('c')) db.rpc('leads_card_view', { p_card: Q.get('c'), p_stand_token: d.token }).then(()=>{}, ()=>{});
 }
 
 function renderStand(){
@@ -198,6 +200,8 @@ function renderStand(){
   </div>
   <div class="wrap" style="padding-top:6px;padding-bottom:40px">
     ${PREVIEW ? '<div class="tag o" style="margin-top:10px">Preview: taps and sign-ups are not saved</div>' : ''}
+    <div id="repBar"></div>
+    ${Q.get('v') === 'c' && Q.get('c') ? `<a href="/?c=${esc(Q.get('c'))}${PREVIEW ? '&preview=1' : ''}" class="small" style="display:block;margin-top:10px;font-weight:700;text-decoration:none">‹ Back to my card</a>` : ''}
     ${unitHtml(d)}
     ${d.video_url ? videoHtml(d.video_url) : ''}
     <div id="saveBox">${saveBoxHtml()}</div>
@@ -294,6 +298,7 @@ async function shareStand(){
 function favSet(){ try{ return new Set(JSON.parse(lsGet('lnfc_fav') || '[]')); }catch(e){ return new Set(); } }
 function favPut(set){ lsSet('lnfc_fav', JSON.stringify([...set])); }
 function saveBoxHtml(){
+  if(myRep()) return '';
   const d = ST, saved = savedSet().has(d.token), n = savedSet().size, fav = favSet().has(d.token);
   return `<div class="row" style="gap:8px;margin-top:14px;align-items:stretch">
       <div style="flex:1;display:flex;align-items:center;justify-content:center;padding:10px 12px;border-radius:8px;background:${saved ? '#eaf7ee' : '#fff'};border:1px solid ${saved ? 'var(--green)' : 'var(--border)'};font-weight:700;color:${saved ? 'var(--green)' : 'var(--muted, #667)'}">
@@ -590,12 +595,13 @@ async function loadAll(){
   ]);
   INDUSTRIES = ind.data || []; EVENTS = ev.data || []; STANDS = st.data || []; LEADS = ld.data || [];
   TAPS = tp.data || []; SALES = sl.data || [];
+  try{ await loadTeam(); }catch(e){}
   SSTATS = {};
   try{ const { data } = await db.rpc('leads_my_stand_stats'); (data||[]).forEach(r => SSTATS[r.stand_id] = r); }catch(e){}
 }
 
 function shell(inner){
-  const tabs = [['leads','Leads'],['stands','Stands'],['models','Reports'],['shows','Shows'],['settings','Settings'],['help','How it works']];
+  const tabs = [['leads','Leads'],['stands','Stands'],['models','Reports'],['team','Team'],['shows','Shows'],['settings','Settings'],['help','How it works']];
   if(IS_ADMIN) tabs.push(['admin','Industries']);
   APP.innerHTML = `
   <div class="topbar"><div class="wide"><a class="logo" href="/">RV<b>NFC</b></a>
@@ -612,6 +618,7 @@ function render(){
   if(TAB === 'leads') return shell(leadsHtml());
   if(TAB === 'stands') return shell(standsHtml());
   if(TAB === 'models') return shell(modelsHtml());
+  if(TAB === 'team') return shell(teamHtml());
   if(TAB === 'shows') return shell(showsHtml());
   if(TAB === 'settings') return shell(settingsHtml());
   if(TAB === 'help') return shell(helpHtml());
@@ -660,7 +667,7 @@ function leadCard(l){
         <div class="small muted" style="margin-top:2px">${esc(l.stand_title || '')}${l.event_id ? ' · ' + esc(evName(l.event_id)) : ''} · ${esc(fmtWhen(l.created_at))}</div>
       </div>
     </div>
-    <div style="margin-top:8px">${(l.interests||[]).map(x => `<span class="tag o">${esc(x)}</span>`).join('')}${l.giveaway ? '<span class="tag g">🎁 Drawing</span>' : ''}${l.contacted_at ? '<span class="tag">✓ Texted</span>' : ''}${SALES.some(x => x.lead_id === l.id) ? '<span class="tag g">🏆 Bought</span>' : ''}</div>
+    <div style="margin-top:8px">${(l.interests||[]).map(x => `<span class="tag o">${esc(x)}</span>`).join('')}${l.giveaway ? '<span class="tag g">🎁 Drawing</span>' : ''}${l.contacted_at ? '<span class="tag">✓ Texted</span>' : ''}${SALES.some(x => x.lead_id === l.id) ? '<span class="tag g">🏆 Bought</span>' : ''}${l.card_id ? '<span class="tag">🪪 Buyer card</span>' : ''}</div>
     <div class="row" style="margin-top:10px;gap:8px">
       <button class="btn sm" onclick="textLead('${l.id}')">📲 Text</button>
       <a class="btn sm ghost" href="tel:+1${digits(l.phone)}">📞 Call</a>
@@ -1098,6 +1105,334 @@ function modelsHtml(){
         <button class="btn sm ghost" style="color:var(--red)" onclick="saleDelete('${v.id}')">Remove</button></div>`; }).join('') : '<div class="card muted" style="text-align:center">No sales yet. Tap 💰 Mark as Sold on a stand when an RV sells.</div>'}`;
 }
 
+/* ================= SALESMAN BUYER CARDS (Dec 7 2026) =================
+   Each salesman gets a secret salesman link (/?rep=TOKEN) they open once on
+   their phone; it is kept in localStorage 'rv_rep' (no login). Dealers make
+   blank card links (/?c=TOKEN) and write them to NFC cards.
+   - Salesman's phone taps a blank card → set it up for a buyer (name + cell).
+   - Salesman's phone taps a stand → "add this RV to a buyer's card".
+   - Buyer taps their card → their salesman + the RVs they looked at.
+   - Buyer's phone taps a stand on the lot → that RV goes on their card too.
+   Works the same on the lot and at shows. */
+function cardUrl(t){ return location.origin + '/?c=' + encodeURIComponent(t); }
+function repUrl(t){ return location.origin + '/?rep=' + encodeURIComponent(t); }
+function myRep(){ return lsGet('rv_rep') || ''; }
+function myCards(){ try{ return JSON.parse(lsGet('rv_cards') || '[]'); }catch(e){ return []; } }
+function rememberCard(t){ const a = myCards().filter(x => x !== t); a.unshift(t); lsSet('rv_cards', JSON.stringify(a.slice(0,5))); }
+function ago(ts){
+  if(!ts) return 'never';
+  const m = Math.round((Date.now() - new Date(ts)) / 6e4);
+  if(m < 2) return 'just now'; if(m < 60) return m + ' min ago';
+  const h = Math.round(m / 60); if(h < 24) return h + ' hr ago';
+  const d = Math.round(h / 24); return d === 1 ? 'yesterday' : d + ' days ago';
+}
+function rvName(rv){ return [rv.rv_year, rv.rv_make, rv.rv_model, rv.rv_floorplan].filter(Boolean).join(' ') || rv.title || 'RV'; }
+function avatar(url, name, size){
+  size = size || 64;
+  return url ? `<img src="${esc(url)}" style="width:${size}px;height:${size}px;border-radius:50%;object-fit:cover;flex:none;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.15)">`
+    : `<div style="width:${size}px;height:${size}px;border-radius:50%;flex:none;background:var(--orange);color:#fff;font-weight:800;font-size:${Math.round(size/2.4)}px;display:flex;align-items:center;justify-content:center">${esc((name||'?').trim().charAt(0).toUpperCase())}</div>`;
+}
+function pageShell(inner){
+  APP.innerHTML = `<div class="wrap" style="padding:18px 16px 50px">${inner}
+    <div class="muted small" style="text-align:center;margin-top:22px">Powered by <a href="/" style="text-decoration:none;font-weight:700">RVNFC</a></div></div>`;
+}
+
+/* ---------- Salesman home (/?rep=TOKEN) ---------- */
+let REP = null;
+async function loadRep(token){
+  if(token){ lsSet('rv_rep', token); history.replaceState(null, '', '/?rep=' + encodeURIComponent(token)); }
+  token = token || myRep();
+  pageShell('<p class="muted" style="text-align:center;margin-top:50px">Loading…</p>');
+  let d = null;
+  try{ const { data, error } = await db.rpc('leads_rep_get', { p_rep: token }); if(!error) d = data; }catch(e){}
+  if(!d){
+    try{ localStorage.removeItem('rv_rep'); }catch(e){}
+    return pageShell(`<div class="card" style="text-align:center;margin-top:30px"><div class="logo" style="font-size:24px">RV<b>NFC</b></div>
+      <p class="muted">This salesman link isn’t active. Ask your manager to send you a new one.</p></div>`);
+  }
+  REP = d;
+  pageShell(`<div class="row" style="gap:14px;margin-bottom:14px">${avatar(d.photo_url, d.name, 58)}
+      <div><div style="font-size:21px;font-weight:800">Hi ${esc(d.name.split(' ')[0] || '')}</div><div class="muted">${esc(d.company)}</div></div></div>
+    <div class="card" style="border:2px solid var(--green)">
+      <div style="font-weight:800;color:var(--green)">✓ This phone is your salesman phone</div>
+      <div class="small" style="line-height:1.55;margin-top:6px">
+        <b>New buyer?</b> Tap a blank card with this phone and fill in their name and cell.<br>
+        <b>Showing an RV?</b> Tap its stand with this phone and add it to their card.<br>
+        Your taps on stands don’t count as visitor taps.</div></div>
+    <div style="font-weight:800;font-size:18px;margin:16px 0 8px">Your buyers (${d.cards.length})</div>
+    ${d.cards.length ? d.cards.map(c => `<a class="card row" href="/?c=${esc(c.token)}" style="text-decoration:none;color:inherit">
+        <div class="grow"><div style="font-weight:800">${esc(c.buyer_name || 'Buyer')}</div>
+          <div class="small muted">${c.rvs} RV${c.rvs == 1 ? '' : 's'} · opened ${c.open_count} time${c.open_count == 1 ? '' : 's'}${c.open_count ? ' · last ' + ago(c.last_open_at) : ''}</div></div>
+        <span style="color:var(--orange);font-weight:800">›</span></a>`).join('')
+      : '<div class="card muted" style="text-align:center">No buyers yet. Tap a blank card with this phone to set up your first one.</div>'}
+    <button class="btn ghost block" style="margin-top:14px" onclick="repSignOut()">Not your phone? Remove salesman link</button>`);
+}
+function repSignOut(){
+  if(!confirm('Remove the salesman link from this phone? You can open it again from the text your manager sent.')) return;
+  try{ localStorage.removeItem('rv_rep'); }catch(e){}
+  location.href = '/';
+}
+
+/* ---------- Card page (/?c=TOKEN) ---------- */
+let CARD = null;
+async function loadCard(token){
+  const asBuyer = Q.get('as') === 'buyer';
+  const rep = asBuyer ? '' : myRep();
+  pageShell('<p class="muted" style="text-align:center;margin-top:50px">Loading…</p>');
+  let d = null;
+  try{ const { data, error } = await db.rpc('leads_card_get', { p_card: token, p_rep: rep || null, p_log: !PREVIEW && !asBuyer }); if(!error) d = data; }catch(e){}
+  if(!d) return pageShell(`<div class="card" style="text-align:center;margin-top:30px"><div class="logo" style="font-size:24px">RV<b>NFC</b></div>
+      <p class="muted">This card isn’t set up yet.</p></div>`);
+  CARD = d;
+  if(d.state === 'blank') return d.is_rep ? cardSetupForm() : pageShell(`<div class="card" style="text-align:center;margin-top:30px">
+      <div style="font-size:20px;font-weight:800">${esc(d.company || 'Welcome')}</div>
+      <p>This card is ready. Your salesman will set it up for you, then it’ll show the RVs you look at.</p>
+      <p class="small muted">Salesman: open your salesman link on this phone first, then tap the card again.</p></div>`);
+  if(d.mine) return cardManage();
+  if(!d.is_rep && !PREVIEW && !asBuyer) rememberCard(d.token);
+  cardBuyer();
+}
+function cardBuyer(){
+  const d = CARD, s = d.salesman || {}, tel = digits(s.phone);
+  const live = d.items.filter(i => i.live), gone = d.items.filter(i => !i.live);
+  const item = i => {
+    const rv = i.rv || {}, inner = `${rv.photo ? `<img src="${esc(rv.photo)}" style="width:96px;height:72px;object-fit:cover;border-radius:8px;flex:none" onerror="this.style.display='none'">` : ''}
+      <div class="grow"><div style="font-weight:800;line-height:1.25">${esc(rvName(rv))}</div>
+        ${rv.price ? `<div style="font-weight:700;color:var(--green)">${money(rv.price)}</div>` : ''}
+        ${rv.stock_no ? `<div class="small muted">Stock #${esc(rv.stock_no)}</div>` : ''}
+        ${i.live ? '' : '<div class="small" style="color:var(--red);font-weight:600">Sold or no longer on the lot</div>'}</div>
+      ${i.live ? '<span style="color:var(--orange);font-weight:800;font-size:20px">›</span>' : ''}`;
+    return i.live ? `<a class="card row" style="text-decoration:none;color:inherit;gap:12px" href="/?s=${esc(rv.token)}&v=c&c=${esc(d.token)}${PREVIEW ? '&preview=1' : ''}">${inner}</a>`
+      : `<div class="card row" style="gap:12px;opacity:.55">${inner}</div>`;
+  };
+  const textBody = `Hi ${(s.name||'').split(' ')[0] || 'there'}, it’s ${d.buyer_first || 'me'}. I have a question about one of the RVs on my card.`;
+  pageShell(`
+    ${PREVIEW || Q.get('as') === 'buyer' ? '<div class="tag o" style="margin-bottom:10px">Preview: this is what your buyer sees. Opens aren’t counted.</div>' : ''}
+    <div class="card" style="text-align:center;padding:20px 16px">
+      <div style="display:flex;justify-content:center">${avatar(s.photo_url, s.name, 84)}</div>
+      <div style="font-size:21px;font-weight:800;margin-top:10px">${esc(s.name || '')}</div>
+      <div class="muted">${esc(d.company)}</div>
+      ${tel.length === 10 ? `<div class="row" style="justify-content:center;margin-top:12px">
+        <a class="btn sm" style="min-width:110px" href="tel:+1${tel}">📞 Call</a>
+        <a class="btn sm" style="min-width:110px" href="${smsHref(tel, textBody)}">💬 Text</a></div>` : ''}
+      ${s.email ? `<a class="small" style="display:block;margin-top:10px;font-weight:600" href="mailto:${esc(s.email)}">${esc(s.email)}</a>` : ''}
+    </div>
+    <div style="font-size:19px;font-weight:800;margin:16px 0 4px">${d.buyer_first ? 'Hi ' + esc(d.buyer_first) + '! ' : ''}Your RVs</div>
+    <div class="small muted" style="margin-bottom:10px">The RVs you looked at with ${esc((s.name||'your salesman').split(' ')[0])}. Tap one for photos, price and details.</div>
+    ${live.length ? live.map(item).join('') : '<div class="card muted" style="text-align:center">No RVs on your card yet. Your salesman will add the ones you look at.</div>'}
+    <div class="card small" style="background:#FCE9E1;border-color:#f4cdbc;line-height:1.5"><b>Tip:</b> tap any RV’s stand on the lot with this phone and it’s added to your card. Keep this card to come back to your list anytime.</div>
+    ${gone.length ? `<div style="font-weight:700;margin:14px 0 6px" class="muted">No longer available</div>${gone.map(item).join('')}` : ''}`);
+}
+function cardSetupForm(edit){
+  const d = CARD, evs = d.events || [];
+  pageShell(`<div class="card" style="border:2px solid var(--orange)">
+    <div style="font-size:19px;font-weight:800">${edit ? 'Edit buyer' : 'Set up this card for a buyer'}</div>
+    <div class="small muted" style="margin-top:4px">${edit ? '' : 'This card will be yours. Then tap stands with your phone to add RVs to it.'}</div>
+    <label class="f">Buyer’s name</label><input id="cbName" class="i" value="${esc(d.buyer_name || '')}" placeholder="Jim and Linda Smith" autocomplete="off">
+    <label class="f">Buyer’s cell <span class="muted" style="font-weight:400">(optional, goes on your Leads list)</span></label>
+    <input id="cbPhone" class="i" type="tel" inputmode="tel" value="${esc(prettyPhone(d.buyer_phone || ''))}" placeholder="(555) 555-5555">
+    ${evs.length ? `<label class="f">Show</label><select id="cbEv" class="i"><option value="">On the lot (no show)</option>
+      ${evs.map(e => `<option value="${e.id}" ${e.id === d.event_id ? 'selected' : ''}>${esc(e.name)}</option>`).join('')}</select>` : ''}
+    <button id="cbSave" class="btn green block" style="margin-top:16px" onclick="cardSetupSave()">${edit ? 'Save' : 'Set up card'}</button>
+    ${edit ? `<button class="btn ghost block" style="margin-top:8px" onclick="cardManage()">Cancel</button>` : ''}
+  </div>`);
+}
+async function cardSetupSave(){
+  const name = $('cbName').value.trim(); if(!name){ toast('Enter the buyer’s name', true); return; }
+  $('cbSave').disabled = true;
+  const { data, error } = await db.rpc('leads_card_setup', { p_rep: myRep(), p_card: CARD.token, p_name: name, p_phone: $('cbPhone').value, p_event: ($('cbEv') || {}).value || null });
+  if(error || data !== 'ok'){ toast(data === 'not_yours' ? 'This card belongs to another salesman' : 'Couldn’t save. Check your signal and try again.', true); $('cbSave').disabled = false; return; }
+  toast('✓ Card set up');
+  loadCard(CARD.token);
+}
+async function cardManage(){
+  const d = CARD;
+  if(!REP){ try{ const { data } = await db.rpc('leads_rep_get', { p_rep: myRep() }); REP = data; }catch(e){} }
+  const on = new Set(d.items.filter(i => i.live).map(i => i.rv.token));
+  const tel = digits(d.buyer_phone);
+  pageShell(`<a href="/?rep=${esc(myRep())}" class="small" style="font-weight:700;text-decoration:none">‹ My buyers</a>
+    <div class="card" style="margin-top:8px">
+      <div class="row"><div class="grow"><div style="font-size:20px;font-weight:800">${esc(d.buyer_name)}</div>
+        ${tel.length === 10 ? `<div class="small">${esc(prettyPhone(tel))}</div>` : ''}</div>
+        <button class="btn sm ghost" onclick="cardSetupForm(true)">✏️ Edit</button></div>
+      <div class="row" style="margin-top:10px;gap:8px">
+        <div class="stat"><b>${d.items.length}</b><span class="small muted">RVs</span></div>
+        <div class="stat"><b>${d.open_count}</b><span class="small muted">Opened</span></div>
+        <div class="stat"><b style="font-size:15px;line-height:28px">${esc(ago(d.last_open_at))}</b><span class="small muted">Last opened</span></div></div>
+      <div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap">
+        ${tel.length === 10 ? `<a class="btn sm" href="${smsHref(tel, 'Hi ' + (d.buyer_first || '') + ', here are the RVs we looked at: ' + cardUrl(d.token))}">💬 Text them their card</a>` : ''}
+        <a class="btn sm ghost" href="/?c=${esc(d.token)}&as=buyer">👁 See what they see</a></div>
+    </div>
+    <div style="font-weight:800;font-size:18px;margin:16px 0 8px">On their card</div>
+    ${d.items.length ? d.items.map(i => { const rv = i.rv || {};
+      return `<div class="card row" style="gap:12px;${i.live ? '' : 'opacity:.55'}">
+        ${rv.photo ? `<img src="${esc(rv.photo)}" style="width:72px;height:54px;object-fit:cover;border-radius:8px;flex:none">` : ''}
+        <div class="grow"><div style="font-weight:800;line-height:1.25">${esc(rvName(rv))}</div>
+          <div class="small muted">${i.source === 'tapped' ? 'They tapped it' : 'You added it'} · viewed ${i.view_count || 0}×${i.last_view_at ? ' · last ' + ago(i.last_view_at) : ''}${i.live ? '' : ' · sold or moved'}</div></div>
+        ${i.live ? `<button class="btn sm ghost" style="color:var(--red)" onclick="cardRemove('${esc(rv.token)}')">✕</button>` : ''}</div>`; }).join('')
+      : '<div class="card muted" style="text-align:center">Nothing yet. Add RVs below, or tap a stand with your phone.</div>'}
+    <div style="font-weight:800;font-size:18px;margin:16px 0 8px">Add RVs</div>
+    ${REP && REP.stands.length ? REP.stands.filter(s => !on.has(s.token)).map(s => `<div class="card row" style="gap:12px">
+        ${s.photo ? `<img src="${esc(s.photo)}" style="width:72px;height:54px;object-fit:cover;border-radius:8px;flex:none">` : ''}
+        <div class="grow"><div style="font-weight:700;line-height:1.25">${esc(s.title || 'RV')}</div>
+          ${s.price ? `<div class="small" style="color:var(--green);font-weight:700">${money(s.price)}</div>` : ''}</div>
+        <button class="btn sm" onclick="cardAdd('${esc(s.token)}', this)">+ Add</button></div>`).join('') || '<div class="card muted small" style="text-align:center">Every RV is already on this card.</div>'
+      : '<div class="card muted small" style="text-align:center">No stands yet.</div>'}`);
+}
+async function cardAdd(stand, btn){
+  if(btn) btn.disabled = true;
+  const { data, error } = await db.rpc('leads_card_add', { p_rep: myRep(), p_card: CARD.token, p_stand_token: stand });
+  if(error || data !== 'ok'){ toast('Couldn’t add. Try again.', true); if(btn) btn.disabled = false; return; }
+  toast('✓ Added'); loadCard(CARD.token);
+}
+async function cardRemove(stand){
+  if(!confirm('Take this RV off their card?')) return;
+  const { data, error } = await db.rpc('leads_card_remove', { p_rep: myRep(), p_card: CARD.token, p_stand_token: stand });
+  if(error || data !== 'ok'){ toast('Couldn’t remove. Try again.', true); return; }
+  loadCard(CARD.token);
+}
+
+/* ---------- On a stand page ---------- */
+// Salesman's phone: a bar to put this RV on one of their buyers' cards.
+async function repStandBar(){
+  const box = $('repBar'); if(!box) return;
+  try{ const { data } = await db.rpc('leads_rep_get', { p_rep: myRep() }); REP = data; }catch(e){}
+  if(!REP || !REP.stands.some(s => s.token === ST.token)) return;
+  const cards = REP.cards.slice(0, 10);
+  box.innerHTML = `<div class="card" style="border:2px solid var(--green);margin-top:12px">
+    <div style="font-weight:800">Salesman: add this RV to a buyer’s card</div>
+    ${cards.length ? `<div style="margin-top:6px">${cards.map(c => `<span class="chip" onclick="repAddHere('${esc(c.token)}', this)">${esc(c.buyer_name || 'Buyer')}</span>`).join('')}</div>`
+      : '<div class="small muted" style="margin-top:4px">No buyers yet. Tap a blank card with this phone to set one up.</div>'}
+    <div class="small muted" style="margin-top:6px">This tap wasn’t counted. <a href="/?rep=${esc(myRep())}" style="font-weight:700">My buyers ›</a></div></div>`;
+}
+async function repAddHere(card, el){
+  el.style.opacity = '.5';
+  const { data, error } = await db.rpc('leads_card_add', { p_rep: myRep(), p_card: card, p_stand_token: ST.token });
+  if(error || data !== 'ok'){ el.style.opacity = ''; toast('Couldn’t add. Try again.', true); return; }
+  el.classList.add('on'); el.style.opacity = ''; el.textContent = '✓ ' + el.textContent.replace(/^✓ /, '');
+  toast('✓ Added to their card');
+}
+// Buyer's phone that has a card: the RV goes on their card (server checks it's the same dealer).
+function cardTaps(){
+  myCards().forEach(t => db.rpc('leads_card_tap', { p_card: t, p_stand_token: ST.token }).then(()=>{}, ()=>{}));
+}
+
+/* ---------- Dealer: Team tab ---------- */
+let SALESMEN = [], CARDS = [], CITEMS = [], SM_PHOTO = '', CARDS_OPEN = false;
+async function loadTeam(){
+  const [sm, cd, ci] = await Promise.all([
+    db.from('leads_salesmen').select('*').eq('business_id', ME.id).order('created_at'),
+    db.from('leads_cards').select('*').eq('business_id', ME.id).order('created_at', { ascending:false }).limit(2000),
+    db.from('leads_card_items').select('card_id,stand_id,snap,view_count,source').eq('business_id', ME.id).limit(10000)
+  ]);
+  SALESMEN = sm.data || []; CARDS = cd.data || []; CITEMS = ci.data || [];
+}
+const smName = id => (SALESMEN.find(s => s.id === id) || {}).name || '';
+function teamHtml(){
+  const blank = CARDS.filter(c => !c.set_up_at), used = CARDS.filter(c => c.set_up_at);
+  return `<div class="row" style="justify-content:space-between;margin-bottom:10px">
+      <div style="font-weight:800;font-size:18px">Salesmen</div>
+      <button class="btn sm" onclick="smForm()">+ Add salesman</button></div>
+    <div id="smFormBox"></div>
+    ${SALESMEN.length ? SALESMEN.map(s => {
+      const mine = used.filter(c => c.salesman_id === s.id), opens = mine.reduce((a,c) => a + (c.open_count||0), 0);
+      return `<div class="card" style="${s.active ? '' : 'opacity:.6'}">
+        <div class="row" style="gap:12px">${avatar(s.photo_url, s.name, 52)}
+          <div class="grow"><div style="font-weight:800;font-size:16px">${esc(s.name)}${s.active ? '' : ' <span class="tag">Off</span>'}</div>
+            <div class="small muted">${esc(prettyPhone(s.phone))}${s.email ? ' · ' + esc(s.email) : ''}</div>
+            <div class="small" style="margin-top:2px"><b>${mine.length}</b> buyer card${mine.length===1?'':'s'} · opened <b>${opens}</b> time${opens===1?'':'s'}</div></div></div>
+        ${s.active ? `<div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap">
+          ${digits(s.phone).length === 10 ? `<a class="btn sm" href="${smsHref(s.phone, 'Your RVNFC salesman link. Open it once on your phone: ' + repUrl(s.rep_token))}">📲 Text them their link</a>` : ''}
+          <button class="btn sm ghost" onclick="copyText('${repUrl(s.rep_token)}', '✓ Salesman link copied')">📋 Copy link</button>
+          <button class="btn sm ghost" onclick="smForm('${s.id}')">✏️ Edit</button></div>` : ''}
+        <div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap">
+          <button class="btn sm ghost" onclick="smActive('${s.id}', ${!s.active})">${s.active ? 'Turn off (left the job)' : 'Turn back on'}</button>
+          ${s.active ? `<button class="btn sm ghost" onclick="smNewLink('${s.id}')">🔄 New link</button>` : ''}</div>
+      </div>`; }).join('') : '<div class="card muted" style="text-align:center">Add your salesmen, then text each one their salesman link.</div>'}
+
+    <div style="font-weight:800;font-size:18px;margin:20px 0 8px">Buyer cards</div>
+    <div class="card">
+      <div class="row"><div class="grow"><b>${blank.length}</b> blank card${blank.length === 1 ? '' : 's'} ready to write</div>
+        <button class="btn sm" onclick="makeCards(10)">+ Make 10</button></div>
+      <div class="small muted" style="margin-top:6px">Write each link to a card with NFC Tools, the same as a stand. Any salesman can set up any blank card.</div>
+      ${blank.length ? `<div class="row" style="margin-top:10px;gap:8px;flex-wrap:wrap">
+        <button class="btn sm ghost" onclick="CARDS_OPEN=!CARDS_OPEN;render()">${CARDS_OPEN ? 'Hide' : 'Show'} blank card links</button>
+        <button class="btn sm ghost" onclick="blankCsv()">⬇ Download list</button></div>
+        ${CARDS_OPEN ? blank.map((c,i) => `<div class="row" style="margin-top:8px;gap:8px"><div class="grow small" style="word-break:break-all">${i+1}. ${esc(cardUrl(c.token))}</div>
+          <button class="btn sm ghost" onclick="copyText('${cardUrl(c.token)}', '✓ Card link copied. Write it to a card.')">📋</button></div>`).join('') : ''}` : ''}
+    </div>
+    ${used.length ? used.map(c => { const items = CITEMS.filter(i => i.card_id === c.id);
+      return `<div class="card">
+        <div class="row"><div class="grow"><div style="font-weight:800">${esc(c.buyer_name || 'Buyer')}</div>
+          <div class="small muted">${esc(smName(c.salesman_id) || 'No salesman')}${c.event_id ? ' · ' + esc(evName(c.event_id)) : ''}${c.buyer_phone ? ' · ' + esc(prettyPhone(c.buyer_phone)) : ''}</div>
+          <div class="small" style="margin-top:2px"><b>${items.length}</b> RV${items.length===1?'':'s'} · opened <b>${c.open_count}</b> time${c.open_count===1?'':'s'}${c.open_count ? ' · last ' + ago(c.last_open_at) : ''}</div>
+          ${items.length ? `<div class="small muted" style="margin-top:2px">${items.map(i => esc(rvName(i.snap || {})) + (i.view_count ? ' (' + i.view_count + '×)' : '')).join(' · ')}</div>` : ''}</div>
+          <a class="btn sm ghost" style="flex:none" href="/?c=${esc(c.token)}&preview=1" target="_blank">👁</a></div></div>`; }).join('') : ''}`;
+}
+function copyText(u, msg){
+  try{ navigator.clipboard.writeText(u).then(() => toast(msg), () => prompt('Copy this link', u)); }catch(e){ prompt('Copy this link', u); }
+}
+function smForm(id){
+  const s = SALESMEN.find(x => x.id === id) || { name:'', phone:'', email:'', photo_url:'' };
+  SM_PHOTO = s.photo_url || '';
+  $('smFormBox').innerHTML = `<div class="card" style="border:2px solid var(--orange)">
+    <div style="font-weight:800;font-size:17px">${id ? 'Edit salesman' : 'Add a salesman'}</div>
+    <label class="f">Name (buyers see it on their card)</label><input id="smName" class="i" value="${esc(s.name)}" placeholder="Mike Smith">
+    <label class="f">Cell (buyers can call or text it)</label><input id="smPhone" class="i" type="tel" value="${esc(prettyPhone(s.phone))}" placeholder="(555) 555-5555">
+    <label class="f">Email <span class="muted" style="font-weight:400">(optional)</span></label><input id="smEmail" class="i" type="email" value="${esc(s.email)}">
+    <label class="f">Photo <span class="muted" style="font-weight:400">(optional, a friendly face helps)</span></label>
+    <div class="row" style="gap:10px"><div id="smPic">${avatar(SM_PHOTO, s.name || '?', 56)}</div>
+      <label class="btn sm ghost" style="cursor:pointer">📷 Choose photo<input type="file" accept="image/*" class="hide" onchange="smUpload(this)"></label></div>
+    <div class="row" style="margin-top:16px;gap:8px">
+      <button class="btn" id="smSave" onclick="smSave('${id||''}')">Save</button>
+      <button class="btn ghost" onclick="$('smFormBox').innerHTML=''">Cancel</button></div></div>`;
+  $('smFormBox').scrollIntoView({ behavior:'smooth', block:'start' });
+}
+async function smUpload(inp){
+  const f = (inp.files||[])[0]; inp.value = ''; if(!f) return;
+  try{
+    toast('Uploading photo…');
+    const blob = await shrink(f, 600);
+    const path = ME.id + '/rep-' + Date.now() + '.jpg';
+    const { error } = await db.storage.from('leads-photos').upload(path, blob, { contentType:'image/jpeg', upsert:false });
+    if(error) throw error;
+    SM_PHOTO = db.storage.from('leads-photos').getPublicUrl(path).data.publicUrl;
+    $('smPic').innerHTML = avatar(SM_PHOTO, '', 56); toast('✓ Photo added');
+  }catch(e){ toast('Photo upload failed: ' + (e.message||e), true); }
+}
+async function smSave(id){
+  const row = { name: $('smName').value.trim(), phone: digits($('smPhone').value), email: $('smEmail').value.trim(), photo_url: SM_PHOTO };
+  if(!row.name){ toast('Enter their name', true); return; }
+  $('smSave').disabled = true;
+  const r = id ? await db.from('leads_salesmen').update(row).eq('id', id) : await db.from('leads_salesmen').insert(Object.assign({ business_id: ME.id }, row));
+  if(r.error){ toast(r.error.message, true); $('smSave').disabled = false; return; }
+  await loadTeam(); render(); toast(id ? '✓ Saved' : '✓ Added. Now text them their link.');
+}
+async function smActive(id, on){
+  if(!on && !confirm('Turn this salesman off? Their link stops working. Their buyers’ cards keep working.')) return;
+  const { error } = await db.from('leads_salesmen').update({ active: on }).eq('id', id);
+  if(error){ toast(error.message, true); return; }
+  await loadTeam(); render();
+}
+async function smNewLink(id){
+  if(!confirm('Make a new salesman link? The old one stops working, so text them the new one.')) return;
+  const tok = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()) + Date.now()).replace(/[^a-z0-9]/gi, '');
+  const { error } = await db.from('leads_salesmen').update({ rep_token: tok }).eq('id', id);
+  if(error){ toast(error.message, true); return; }
+  await loadTeam(); render(); toast('✓ New link made. Text it to them.');
+}
+async function makeCards(n){
+  const { error } = await db.from('leads_cards').insert(Array.from({ length: n }, () => ({ business_id: ME.id })));
+  if(error){ toast(error.message, true); return; }
+  CARDS_OPEN = true; await loadTeam(); render(); toast('✓ ' + n + ' card links made');
+}
+function blankCsv(){
+  const rows = [['#','Card link']].concat(CARDS.filter(c => !c.set_up_at).map((c,i) => [i+1, cardUrl(c.token)]));
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([rows.map(r => r.join(',')).join('\r\n')], { type:'text/csv' }));
+  a.download = 'rvnfc-blank-cards.csv'; document.body.appendChild(a); a.click(); a.remove();
+}
+
 /* ---------- Shows ---------- */
 /* How it works — dealer guide (Dec 6 2026), laid out like ForSaleNFC's. */
 function helpHtml(){
@@ -1123,6 +1458,14 @@ function helpHtml(){
     + step('→', 'See which RVs pulled people in', `Each stand shows <b>taps</b> (times opened), <b>people</b> (phones that saved it), <b>♥</b> (people who marked it a favorite) and <b>leads</b>. Lots of ♥ but few leads usually means the price needs work.`)
     + step('→', 'When an RV sells', `On the ${link('Stands','stands')} tab, tap <b>💰 Mark as Sold</b>. Pick the lead who bought it (or “not on my list”), then put the next RV on the stand or turn it off. The ${link('Reports','models')} tab shows taps, leads and sales for each model, so you can see which models people look at and which ones sell.`)
     + step('→', 'Move a stand to another RV', `Edit the stand and change the RV, photos and price. The next tap shows the new unit, so there's no need to rewrite the tag.`))
+  + sec('Salesman cards', 'A card you hand each buyer, with you on it and the RVs they looked at. Lot or show.',
+      step(1, 'Add your salesmen', `On the ${link('Team','team')} tab, tap <b>+ Add salesman</b>. Add their name, cell and a photo, then tap <b>📲 Text them their link</b>.`)
+    + step(2, 'Each salesman opens their link once', `On their own phone. That makes it their salesman phone, with no login. If one leaves, tap <b>Turn off</b>; their buyers’ cards keep working.`)
+    + step(3, 'Make blank cards', `On the ${link('Team','team')} tab, tap <b>+ Make 10</b> under Buyer cards and write each link to a card with NFC Tools, like a stand. Any salesman can use any blank card.`)
+    + step(4, 'Set up a card for a buyer', `The salesman taps a blank card with their phone and enters the buyer’s name and cell. The buyer goes on your ${link('Leads','leads')} list.`)
+    + step(5, 'Add the RVs you show them', `Tap a stand with the salesman phone and tap the buyer’s name. Or open the card and tap <b>+ Add</b>. The buyer’s own taps on your stands go on their card too.`)
+    + step('✓', 'What the buyer sees', `Tapping their card shows the salesman’s photo, a Call and a Text button, and their RVs with photos and prices. Sold RVs move to “No longer available”.`)
+    + step('→', 'Know who’s still shopping', `The salesman sees how many times the buyer opened the card, when, and which RVs they looked at again. You see every card on the ${link('Team','team')} tab.`))
   + sec('Reports', 'Which models people look at, and which ones sell.',
       step('1', 'Add the model to every stand', `When you make or edit a stand, fill in the <b>Year, Make, Model</b> and <b>Model #</b>. Pick from the list when the model is already there, so it's spelled the same every time. Stands with no model aren't counted on ${link('Reports','models')}.`)
     + step('2', 'Mark it sold when it sells', `Tap <b>💰 Mark as Sold</b> on the stand. That sale is added to the model's numbers, and the stand is ready for the next RV.`)
@@ -1258,6 +1601,8 @@ async function indSave(id){
 /* ================= BOOT ================= */
 async function boot(){
   if(Q.get('l')) return loadMyList(Q.get('l'));
+  if(Q.get('c')) return loadCard(Q.get('c'));
+  if(Q.has('rep')) return loadRep(Q.get('rep'));
   const token = Q.get('s');
   if(token) return loadStand(token);
   const { data:{ session } } = await db.auth.getSession();
