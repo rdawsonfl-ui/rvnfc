@@ -595,7 +595,7 @@ async function loadAll(){
 }
 
 function shell(inner){
-  const tabs = [['leads','Leads'],['stands','Stands'],['models','Models'],['shows','Shows'],['settings','Settings'],['help','How it works']];
+  const tabs = [['leads','Leads'],['stands','Stands'],['models','Reports'],['shows','Shows'],['settings','Settings'],['help','How it works']];
   if(IS_ADMIN) tabs.push(['admin','Industries']);
   APP.innerHTML = `
   <div class="topbar"><div class="wide"><a class="logo" href="/">RV<b>NFC</b></a>
@@ -1121,7 +1121,7 @@ function helpHtml(){
   + sec('After the show', '',
       step('→', 'Follow up', `On ${link('Leads','leads')}, pick the show or stand. Tap <b>Text</b> and a ready message opens in your own Messages app; it's marked ✓ Texted. Tap <b>Download CSV</b> to put the list in your CRM.`)
     + step('→', 'See which RVs pulled people in', `Each stand shows <b>taps</b> (times opened), <b>people</b> (phones that saved it), <b>♥</b> (people who marked it a favorite) and <b>leads</b>. Lots of ♥ but few leads usually means the price needs work.`)
-    + step('→', 'When an RV sells', `On the ${link('Stands','stands')} tab, tap <b>💰 Mark as Sold</b>. Pick the lead who bought it (or “not on my list”), then put the next RV on the stand or turn it off. The ${link('Models','models')} tab shows taps, leads and sales for each model, so you can see which models people look at and which ones sell.`)
+    + step('→', 'When an RV sells', `On the ${link('Stands','stands')} tab, tap <b>💰 Mark as Sold</b>. Pick the lead who bought it (or “not on my list”), then put the next RV on the stand or turn it off. The ${link('Reports','models')} tab shows taps, leads and sales for each model, so you can see which models people look at and which ones sell.`)
     + step('→', 'Move a stand to another RV', `Edit the stand and change the RV, photos and price. The next tap shows the new unit, so there's no need to rewrite the tag.`))
   + `<div class="card small muted" style="text-align:center">Questions? Email <a href="mailto:info@rvnfc.com" style="font-weight:700">info@rvnfc.com</a></div>`;
 }
