@@ -576,23 +576,26 @@ async function doReset(){
 
 /* ================= DASHBOARD ================= */
 let ME = null, BIZ = null, IS_ADMIN = false;
-let INDUSTRIES = [], EVENTS = [], STANDS = [], LEADS = [], SSTATS = {};
+let INDUSTRIES = [], EVENTS = [], STANDS = [], LEADS = [], SSTATS = {}, TAPS = [], SALES = [];
 let TAB = 'leads', F_EVENT = '', F_STAND = '';
 
 async function loadAll(){
-  const [ind, ev, st, ld] = await Promise.all([
+  const [ind, ev, st, ld, tp, sl] = await Promise.all([
     db.from('leads_industries').select('*').order('sort').order('name'),
     db.from('leads_events').select('*').eq('business_id', ME.id).order('starts_on', { ascending:false, nullsFirst:false }),
     db.from('leads_stands').select('*').eq('business_id', ME.id).order('created_at', { ascending:false }),
-    db.from('leads_leads').select('*').eq('business_id', ME.id).order('created_at', { ascending:false }).limit(5000)
+    db.from('leads_leads').select('*').eq('business_id', ME.id).order('created_at', { ascending:false }).limit(5000),
+    db.from('leads_taps').select('stand_id,event_id,rv_year,rv_make,rv_model,rv_floorplan,rv_type,created_at').eq('business_id', ME.id).order('created_at', { ascending:false }).limit(50000),
+    db.from('leads_sales').select('*').eq('business_id', ME.id).order('sold_on', { ascending:false }).order('created_at', { ascending:false })
   ]);
   INDUSTRIES = ind.data || []; EVENTS = ev.data || []; STANDS = st.data || []; LEADS = ld.data || [];
+  TAPS = tp.data || []; SALES = sl.data || [];
   SSTATS = {};
   try{ const { data } = await db.rpc('leads_my_stand_stats'); (data||[]).forEach(r => SSTATS[r.stand_id] = r); }catch(e){}
 }
 
 function shell(inner){
-  const tabs = [['leads','Leads'],['stands','Stands'],['shows','Shows'],['settings','Settings'],['help','How it works']];
+  const tabs = [['leads','Leads'],['stands','Stands'],['models','Models'],['shows','Shows'],['settings','Settings'],['help','How it works']];
   if(IS_ADMIN) tabs.push(['admin','Industries']);
   APP.innerHTML = `
   <div class="topbar"><div class="wide"><a class="logo" href="/">RV<b>NFC</b></a>
@@ -608,6 +611,7 @@ function go(t){ TAB = t; render(); }
 function render(){
   if(TAB === 'leads') return shell(leadsHtml());
   if(TAB === 'stands') return shell(standsHtml());
+  if(TAB === 'models') return shell(modelsHtml());
   if(TAB === 'shows') return shell(showsHtml());
   if(TAB === 'settings') return shell(settingsHtml());
   if(TAB === 'help') return shell(helpHtml());
@@ -656,7 +660,7 @@ function leadCard(l){
         <div class="small muted" style="margin-top:2px">${esc(l.stand_title || '')}${l.event_id ? ' · ' + esc(evName(l.event_id)) : ''} · ${esc(fmtWhen(l.created_at))}</div>
       </div>
     </div>
-    <div style="margin-top:8px">${(l.interests||[]).map(x => `<span class="tag o">${esc(x)}</span>`).join('')}${l.giveaway ? '<span class="tag g">🎁 Drawing</span>' : ''}${l.contacted_at ? '<span class="tag">✓ Texted</span>' : ''}</div>
+    <div style="margin-top:8px">${(l.interests||[]).map(x => `<span class="tag o">${esc(x)}</span>`).join('')}${l.giveaway ? '<span class="tag g">🎁 Drawing</span>' : ''}${l.contacted_at ? '<span class="tag">✓ Texted</span>' : ''}${SALES.some(x => x.lead_id === l.id) ? '<span class="tag g">🏆 Bought</span>' : ''}</div>
     <div class="row" style="margin-top:10px;gap:8px">
       <button class="btn sm" onclick="textLead('${l.id}')">📲 Text</button>
       <a class="btn sm ghost" href="tel:+1${digits(l.phone)}">📞 Call</a>
@@ -689,9 +693,9 @@ async function markLead(id){
   l.contacted_at = v; render();
 }
 function exportCsv(){
-  const rows = [['Date','Name','Phone','Interests','Drawing','Stand','Show','Texted']].concat(
+  const rows = [['Date','Name','Phone','Interests','Drawing','Stand','Model','Show','Texted']].concat(
     filteredLeads().map(l => [new Date(l.created_at).toLocaleString(), l.name, prettyPhone(l.phone), (l.interests||[]).join('; '),
-      l.giveaway ? 'Yes' : '', l.stand_title, evName(l.event_id), l.contacted_at ? 'Yes' : '']));
+      l.giveaway ? 'Yes' : '', l.stand_title, rvLabel(l), evName(l.event_id), l.contacted_at ? 'Yes' : '']));
   const csv = rows.map(r => r.map(v => '"' + String(v == null ? '' : v).replace(/"/g,'""') + '"').join(',')).join('\r\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([csv], { type:'text/csv' }));
@@ -714,6 +718,7 @@ function standsHtml(){
           ${(s.photos&&s.photos[0]||s.photo_url) ? `<img src="${esc((s.photos&&s.photos[0])||s.photo_url)}" style="width:64px;height:64px;object-fit:cover;border-radius:8px;flex:none">` : ''}
           <div class="grow">
             <div style="font-weight:800;font-size:16px">${esc(s.title || 'Untitled')}${s.active ? '' : ' <span class="tag">Off</span>'}${s.token === 'demo' ? ' <span class="tag o">⭐ Home page demo</span>' : ''}</div>
+            ${rvLabel(s) ? `<div class="small" style="font-weight:700">${esc([s.rv_year, rvLabel(s)].filter(Boolean).join(' '))}${s.rv_type ? ' · ' + esc(s.rv_type) : ''}</div>` : (s.token === 'demo' ? '' : '<div class="small" style="color:var(--orange-d);font-weight:600">No model yet. Tap Edit to add it.</div>')}
             <div class="small muted">${esc(ind ? ind.name : '')}${s.event_id ? ' · ' + esc(evName(s.event_id)) : ''}</div>
             ${s.video_url ? '<span class="tag">🎥 Video</span>' : ''}
             ${s.price ? `<div class="small" style="font-weight:700;color:var(--green)">${money(s.price)}${s.stock_no ? ' · #' + esc(s.stock_no) : ''}</div>` : ''}
@@ -725,7 +730,9 @@ function standsHtml(){
           <button class="btn sm ghost" onclick="copyLink('${esc(s.token)}')">📋 Copy tag link</button>
           <a class="btn sm ghost" href="/?s=${esc(s.token)}&preview=1" target="_blank">👁 Preview</a>
           <button class="btn sm ghost" onclick="standForm('${s.id}')">✏️ Edit</button>
-        </div></div>`;
+          ${s.token !== 'demo' ? `<button class="btn sm green" onclick="soldForm('${s.id}')">💰 Mark as Sold</button>` : ''}
+        </div>
+        <div class="small muted" style="margin-top:6px">This RV: ${unitTaps(s)} taps · ${unitLeads(s).length} leads · on the stand ${daysSince(s.unit_since || s.created_at)} days</div></div>`;
     }).join('') : '<div class="card muted" style="text-align:center">No stands yet.</div>'}`;
 }
 function copyLink(t){
@@ -735,14 +742,15 @@ function copyLink(t){
 }
 let SF_PHOTOS = [], SF_SPECS = {}, SF_VIDEO = '';
 function standForm(id){
-  const s = STANDS.find(x => x.id === id) || { title:'', subtitle:'', industry_id: BIZ.industry_id, event_id: EVENTS[0] ? EVENTS[0].id : null, giveaway:'', link_url:'', photo_url:'', photos:[], price:null, was_price:null, stock_no:'', warranty:'', features:'', specs:{}, active:true };
+  const s = STANDS.find(x => x.id === id) || { rv_year:null, rv_make:'', rv_model:'', rv_floorplan:'', rv_type:'', title:'', subtitle:'', industry_id: BIZ.industry_id, event_id: EVENTS[0] ? EVENTS[0].id : null, giveaway:'', link_url:'', photo_url:'', photos:[], price:null, was_price:null, stock_no:'', warranty:'', features:'', specs:{}, active:true };
   SF_PHOTOS = (s.photos && s.photos.length ? s.photos : (s.photo_url ? [s.photo_url] : [])).slice(0,12);
   SF_SPECS = Object.assign({}, s.specs || {});
   SF_VIDEO = s.video_url || '';
   const box = $('standFormBox'); if(!box) return;
   box.innerHTML = `<div class="card" style="border:2px solid var(--orange)">
     <div style="font-weight:800;font-size:17px">${id ? 'Edit stand' : 'New stand'}</div>
-    <label class="f">What’s it on? (shown big on the page)</label>
+    ${rvFieldsHtml(s)}
+    <label class="f">Name on the page <span class="muted" style="font-weight:400">(shown big; left blank, we use the year, make and model)</span></label>
     <input id="sfTitle" class="i" value="${esc(s.title)}" placeholder="2025 Grand Design Imagine 22RB  ·  or  Booth 112">
     <label class="f">Short line under it <span class="muted" style="font-weight:400">(optional)</span></label>
     <input id="sfSub" class="i" value="${esc(s.subtitle)}" placeholder="Class A diesel pusher">
@@ -926,7 +934,11 @@ async function standSave(id){
   };
   sfSpecsKeep();
   row.specs = {}; Object.keys(SF_SPECS).forEach(k => { if(SF_SPECS[k]) row.specs[k] = SF_SPECS[k]; });
+  Object.assign(row, rvFieldsRead());
+  if(!row.title) row.title = [row.rv_year, row.rv_make, row.rv_model, row.rv_floorplan].filter(Boolean).join(' ');
   if(!row.title){ toast('Give the stand a name', true); return; }
+  if(id){ const old = STANDS.find(x => x.id === id) || {};
+    if(rvKey(old) !== rvKey(row) || (old.rv_year||null) !== (row.rv_year||null) || (old.stock_no||'') !== row.stock_no) row.unit_since = new Date().toISOString(); }
   if(row.link_url && !/^https?:\/\//i.test(row.link_url)) row.link_url = 'https://' + row.link_url;
   $('sfSave').disabled = true;
   let r;
@@ -934,6 +946,156 @@ async function standSave(id){
   else { row.business_id = ME.id; r = await db.from('leads_stands').insert(row); }
   if(r.error){ toast(r.error.message, true); $('sfSave').disabled = false; return; }
   await loadAll(); render(); toast('✓ Stand saved');
+}
+
+/* ---------- RV model + Mark as Sold + Models report (Dec 7 2026) ----------
+   Each stand carries the RV's year / make / model / model # / type. Every tap
+   is logged with the RV on the stand at that moment (leads_taps), and each lead
+   keeps its RV too, so moving a stand to the next RV doesn't mix up the counts.
+   A sale is a snapshot in leads_sales. unit_since = when this RV went on the stand. */
+const RV_TYPES = ['Travel trailer','Fifth wheel','Toy hauler','Class A','Class B','Class C','Super C','Truck camper','Pop-up','Destination trailer','Park model'];
+const norm = v => String(v || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+function rvKey(o){ return [norm(o.rv_make), norm(o.rv_model), norm(o.rv_floorplan)].join('|'); }
+function rvLabel(o){ return [o.rv_make, o.rv_model, o.rv_floorplan].map(x => String(x||'').trim()).filter(Boolean).join(' '); }
+function daysSince(ts){ return ts ? Math.max(0, Math.round((Date.now() - new Date(ts)) / 864e5)) : 0; }
+function unitTaps(s){ const t0 = new Date(s.unit_since || s.created_at); return TAPS.filter(t => t.stand_id === s.id && new Date(t.created_at) >= t0).length; }
+function unitLeads(s){ const t0 = new Date(s.unit_since || s.created_at); return LEADS.filter(l => l.stand_id === s.id && new Date(l.created_at) >= t0); }
+function rvChoices(field){
+  const seen = new Map();
+  STANDS.concat(SALES).forEach(o => { const v = String(o[field] || '').trim(); if(v && !seen.has(norm(v))) seen.set(norm(v), v); });
+  return [...seen.values()].sort((a,b) => a.localeCompare(b));
+}
+function rvFieldsHtml(s){
+  const dl = (id, f) => `<datalist id="${id}">${rvChoices(f).map(v => `<option value="${esc(v)}">`).join('')}</datalist>`;
+  return `<div class="small muted" style="margin-top:10px">The model is how RVNFC counts taps, leads and sales for each model. Pick from the list when it's there so the same model is always spelled the same.</div>
+    <div class="row" style="gap:10px">
+      <div style="width:90px;flex:none"><label class="f">Year</label><input id="sfYear" class="i" inputmode="numeric" maxlength="4" value="${esc(s.rv_year||'')}" placeholder="2025"></div>
+      <div class="grow"><label class="f">Make</label><input id="sfMake" class="i" list="dlMake" value="${esc(s.rv_make||'')}" placeholder="Grand Design" autocomplete="off">${dl('dlMake','rv_make')}</div>
+    </div>
+    <div class="row" style="gap:10px">
+      <div class="grow"><label class="f">Model</label><input id="sfModel" class="i" list="dlModel" value="${esc(s.rv_model||'')}" placeholder="Imagine" autocomplete="off">${dl('dlModel','rv_model')}</div>
+      <div class="grow"><label class="f">Model # / floorplan</label><input id="sfPlan" class="i" list="dlPlan" value="${esc(s.rv_floorplan||'')}" placeholder="22RB" autocomplete="off">${dl('dlPlan','rv_floorplan')}</div>
+    </div>
+    <label class="f">Type</label>
+    <select id="sfType" class="i"><option value="">Pick one</option>${RV_TYPES.concat(s.rv_type && !RV_TYPES.includes(s.rv_type) ? [s.rv_type] : []).map(t => `<option ${t===s.rv_type?'selected':''}>${esc(t)}</option>`).join('')}</select>`;
+}
+function rvFieldsRead(){
+  const y = parseInt(($('sfYear').value||'').replace(/\D/g,''), 10);
+  // Snap to an existing spelling ("reflection" → "Reflection") so the report groups them together.
+  const snap = (v, f) => { v = v.trim().replace(/\s+/g,' '); const hit = rvChoices(f).find(x => norm(x) === norm(v)); return hit || v; };
+  return { rv_year: y >= 1950 && y <= 2100 ? y : null, rv_make: snap($('sfMake').value, 'rv_make'),
+    rv_model: snap($('sfModel').value, 'rv_model'), rv_floorplan: snap($('sfPlan').value, 'rv_floorplan'), rv_type: $('sfType').value };
+}
+
+/* Mark as Sold */
+let SOLD_PICK = '';
+function soldForm(id){
+  const s = STANDS.find(x => x.id === id); if(!s) return;
+  if(TAB !== 'stands'){ TAB = 'stands'; render(); }
+  SOLD_PICK = '';
+  const leads = unitLeads(s), older = LEADS.filter(l => l.stand_id === id && !leads.includes(l));
+  const opt = l => `<label class="chip" style="display:flex;margin:6px 0;border-radius:10px" data-pick="${l.id}" onclick="soldPick('${l.id}')">${esc(l.name || 'No name')} · ${esc(prettyPhone(l.phone))} <span class="small muted" style="margin-left:auto;font-weight:400">${esc(fmtWhen(l.created_at))}</span></label>`;
+  const box = $('standFormBox');
+  box.innerHTML = `<div class="card" style="border:2px solid var(--green)">
+    <div style="font-weight:800;font-size:17px">💰 Mark as Sold</div>
+    <div class="small" style="margin-top:4px"><b>${esc([s.rv_year, rvLabel(s)].filter(Boolean).join(' ') || s.title)}</b>${s.stock_no ? ' · #' + esc(s.stock_no) : ''}</div>
+    <div class="small muted">${unitTaps(s)} taps · ${leads.length} leads · ${daysSince(s.unit_since || s.created_at)} days on the stand</div>
+    ${rvLabel(s) ? '' : `<div class="small" style="margin-top:8px;color:var(--orange-d);font-weight:600">This stand has no model yet, so this sale won't show up by model. Tap Edit first to add it.</div>`}
+    <div class="row" style="gap:10px">
+      <div class="grow"><label class="f">Sold on</label><input id="sdDate" class="i" type="date" value="${new Date(Date.now() - new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10)}"></div>
+      <div class="grow"><label class="f">Sold for <span class="muted" style="font-weight:400">(optional)</span></label><input id="sdPrice" class="i" inputmode="numeric" value="${s.price ? Number(s.price).toLocaleString('en-US') : ''}"></div>
+    </div>
+    <label class="f">Who bought it?</label>
+    ${leads.map(opt).join('')}
+    ${older.length ? `<details style="margin:4px 0"><summary class="small" style="cursor:pointer;font-weight:600">Leads from earlier RVs on this stand (${older.length})</summary>${older.map(opt).join('')}</details>` : ''}
+    <label class="chip" style="display:flex;margin:6px 0;border-radius:10px" data-pick="none" onclick="soldPick('none')">Someone not on my list</label>
+    <input id="sdBuyer" class="i hide" placeholder="Buyer's name (optional)" style="margin-top:4px">
+    <label class="f">Then</label>
+    <label style="display:flex;gap:8px;align-items:center;font-weight:600;margin:6px 0"><input type="radio" name="sdNext" value="next" checked style="width:20px;height:20px"> Put the next RV on this stand</label>
+    <label style="display:flex;gap:8px;align-items:center;font-weight:600;margin:6px 0"><input type="radio" name="sdNext" value="off" style="width:20px;height:20px"> Turn this stand off for now</label>
+    <div class="row" style="margin-top:14px;gap:8px">
+      <button class="btn green" id="sdSave" onclick="soldSave('${id}')">Save sale</button>
+      <button class="btn ghost" onclick="$('standFormBox').innerHTML=''">Cancel</button></div>
+  </div>`;
+  box.scrollIntoView({ behavior:'smooth', block:'start' });
+}
+function soldPick(v){
+  SOLD_PICK = v;
+  document.querySelectorAll('[data-pick]').forEach(el => el.classList.toggle('on', el.dataset.pick === v));
+  $('sdBuyer').classList.toggle('hide', v !== 'none');
+}
+async function soldSave(id){
+  const s = STANDS.find(x => x.id === id); if(!s) return;
+  if(!SOLD_PICK){ toast('Pick who bought it, or “Someone not on my list”', true); return; }
+  const lead = SOLD_PICK === 'none' ? null : LEADS.find(l => l.id === SOLD_PICK);
+  const next = (document.querySelector('input[name="sdNext"]:checked') || {}).value || 'next';
+  $('sdSave').disabled = true;
+  const sale = { business_id: ME.id, stand_id: s.id, lead_id: lead ? lead.id : null,
+    buyer_name: lead ? (lead.name || prettyPhone(lead.phone)) : $('sdBuyer').value.trim(),
+    sold_on: $('sdDate').value || undefined, title: s.title || '', stock_no: s.stock_no || '',
+    price: parseInt(($('sdPrice').value||'').replace(/[^\d]/g,''),10) || null,
+    rv_year: s.rv_year || null, rv_make: s.rv_make || '', rv_model: s.rv_model || '', rv_floorplan: s.rv_floorplan || '', rv_type: s.rv_type || '',
+    listed_at: s.unit_since || s.created_at, taps: unitTaps(s), leads: unitLeads(s).length };
+  const r = await db.from('leads_sales').insert(sale);
+  if(r.error){ toast(r.error.message, true); $('sdSave').disabled = false; return; }
+  // Clear the sold unit off the stand. Photos, video and price go with it; the tag link stays the same.
+  const clear = { unit_since: new Date().toISOString(), title: '', subtitle: '', rv_year: null, rv_make: '', rv_model: '', rv_floorplan: '', rv_type: '',
+    price: null, was_price: null, stock_no: '', features: '', specs: {}, photos: [], photo_url: '', video_url: '', link_url: '' };
+  if(next === 'off'){ clear.active = false; clear.title = 'Sold: ' + (s.title || ''); }
+  else clear.title = 'Next RV coming soon';
+  const u = await db.from('leads_stands').update(clear).eq('id', id);
+  await loadAll(); render();
+  if(u.error){ toast('Sale saved, but the stand wasn’t cleared: ' + u.error.message, true); return; }
+  toast('🎉 Sale saved');
+  if(next === 'next') setTimeout(() => standForm(id), 0);
+}
+async function saleDelete(id){
+  if(!confirm('Remove this sale? It comes off the Models counts. The stand is not changed.')) return;
+  const { error } = await db.from('leads_sales').delete().eq('id', id);
+  if(error){ toast(error.message, true); return; }
+  await loadAll(); render(); toast('Sale removed');
+}
+
+/* Models tab */
+let M_DAYS = '90', M_BY = 'plan';
+function modelsHtml(){
+  const since = M_DAYS === 'all' ? 0 : Date.now() - (+M_DAYS) * 864e5;
+  const keyOf = o => M_BY === 'plan' ? rvKey(o) : [norm(o.rv_make), norm(o.rv_model)].join('|');
+  const nameOf = o => M_BY === 'plan' ? rvLabel(o) : [o.rv_make, o.rv_model].map(x => String(x||'').trim()).filter(Boolean).join(' ');
+  const G = new Map();
+  const g = o => { const k = keyOf(o); if(k.replace(/\|/g,'') === '') return null;
+    if(!G.has(k)) G.set(k, { name: nameOf(o), type: o.rv_type || '', lot: 0, taps: 0, leads: 0, sold: 0, days: [], rev: 0 });
+    const x = G.get(k); if(!x.type && o.rv_type) x.type = o.rv_type; return x; };
+  STANDS.forEach(s => { if(s.active && s.token !== 'demo'){ const x = g(s); if(x) x.lot++; } });
+  TAPS.forEach(t => { if(new Date(t.created_at) >= since){ const x = g(t); if(x) x.taps++; } });
+  LEADS.forEach(l => { if(new Date(l.created_at) >= since){ const x = g(l); if(x) x.leads++; } });
+  SALES.forEach(v => { if(new Date(v.sold_on + 'T12:00:00') >= since){ const x = g(v); if(!x) return; x.sold++;
+    if(v.price) x.rev += Number(v.price);
+    if(v.listed_at) x.days.push(Math.max(0, Math.round((new Date(v.sold_on + 'T12:00:00') - new Date(v.listed_at)) / 864e5))); } });
+  const rows = [...G.values()].filter(x => x.lot || x.taps || x.leads || x.sold).sort((a,b) => b.taps - a.taps || b.sold - a.sold);
+  const noModel = STANDS.filter(s => s.active && s.token !== 'demo' && !rvLabel(s)).length;
+  const sel = (v, opts, on) => `<select class="i" style="flex:1;min-width:140px" onchange="${on}=this.value;render()">${opts.map(([k,l]) => `<option value="${k}" ${k===v?'selected':''}>${l}</option>`).join('')}</select>`;
+  const st = (n, l, c) => `<div class="stat" style="padding:8px 4px"><b style="font-size:19px${c ? ';color:' + c : ''}">${n}</b><span class="small muted">${l}</span></div>`;
+  const recent = SALES.filter(v => new Date(v.sold_on + 'T12:00:00') >= since);
+  return `<div style="font-weight:800;font-size:18px;margin-bottom:4px">Taps and sales by model</div>
+    <div class="small muted" style="margin-bottom:10px">Which models people look at, and which ones sell. Lots of taps and leads but no sales usually means the price or the model needs a look.</div>
+    <div class="row" style="flex-wrap:wrap;margin-bottom:10px">
+      ${sel(M_DAYS, [['30','Last 30 days'],['90','Last 90 days'],['365','Last 12 months'],['all','All time']], 'M_DAYS')}
+      ${sel(M_BY, [['plan','By model #'],['model','By model (all floorplans)']], 'M_BY')}</div>
+    ${noModel ? `<div class="card small" style="border-color:var(--orange)"><b>${noModel} stand${noModel===1?'':'s'} ha${noModel===1?'s':'ve'} no model yet.</b> Their taps aren't counted here. <a href="#" onclick="go('stands');return false" style="font-weight:700">Add models on the Stands tab</a>.</div>` : ''}
+    ${rows.length ? rows.map(x => `<div class="card">
+        <div style="font-weight:800;font-size:16px">${esc(x.name)}${x.type ? ` <span class="tag">${esc(x.type)}</span>` : ''}</div>
+        <div class="row" style="gap:6px;margin-top:8px">
+          ${st(x.lot, 'On lot')}${st(x.taps, 'Taps')}${st(x.leads, 'Leads')}${st(x.sold, 'Sold', x.sold ? 'var(--green)' : '')}</div>
+        <div class="small muted" style="margin-top:8px">${x.sold ? `${Math.round(x.taps / x.sold)} taps per sale · ${x.leads ? Math.round(x.leads / x.sold * 10) / 10 + ' leads per sale · ' : ''}${x.days.length ? 'sells in ' + Math.round(x.days.reduce((a,b) => a+b, 0) / x.days.length) + ' days on average' : ''}${x.rev ? ' · ' + money(x.rev) + ' sold' : ''}` : (x.taps ? 'No sales yet in this period' : 'No taps yet in this period')}</div>
+      </div>`).join('') : '<div class="card muted" style="text-align:center">Nothing yet. Add the model to each stand, and taps will start counting here.</div>'}
+    <div style="font-weight:800;font-size:18px;margin:18px 0 8px">Sales${M_DAYS === 'all' ? '' : ' in this period'}</div>
+    ${recent.length ? recent.map(v => { const l = v.lead_id && LEADS.find(x => x.id === v.lead_id);
+      return `<div class="card row"><div class="grow">
+        <div style="font-weight:800">${esc([v.rv_year, rvLabel(v)].filter(Boolean).join(' ') || v.title || 'RV')}${v.stock_no ? ' <span class="small muted">#' + esc(v.stock_no) + '</span>' : ''}</div>
+        <div class="small muted">${esc(new Date(v.sold_on + 'T12:00:00').toLocaleDateString(undefined, { month:'short', day:'numeric', year:'numeric' }))}${v.price ? ' · ' + money(v.price) : ''} · ${v.taps} taps · ${v.leads} leads</div>
+        <div class="small">${l ? '🏆 ' + esc(l.name || prettyPhone(l.phone)) + ' (from your leads)' : (v.buyer_name ? esc(v.buyer_name) + ' · not from a stand' : 'Buyer not from a stand')}</div></div>
+        <button class="btn sm ghost" style="color:var(--red)" onclick="saleDelete('${v.id}')">Remove</button></div>`; }).join('') : '<div class="card muted" style="text-align:center">No sales yet. Tap 💰 Mark as Sold on a stand when an RV sells.</div>'}`;
 }
 
 /* ---------- Shows ---------- */
@@ -947,7 +1109,7 @@ function helpHtml(){
   return sec('Get set up', 'About 5 minutes, then about a minute per RV.',
       step(1, 'Fill in your business', `On the ${link('Settings','settings')} tab, add your business name, your name and your <b>cell number</b>. Visitors' “Text Me This RV” texts go to that cell.`)
     + step(2, 'Add your show', `On the ${link('Shows','shows')} tab, add the show and its dates so your leads are grouped by show. Selling on your lot? Skip this and pick “No show” on each stand.`)
-    + step(3, 'Add a stand for each RV', `On the ${link('Stands','stands')} tab, tap <b>+ New stand</b>. Enter the RV (for example “2025 Grand Design Imagine 22RB”), pick the show, and add the price and stock #. Tap <b>Save stand</b>.`)
+    + step(3, 'Add a stand for each RV', `On the ${link('Stands','stands')} tab, tap <b>+ New stand</b>. Enter the RV's year, make, model and model # (for example 2025 Grand Design Imagine 22RB), pick the show, and add the price and stock #. Tap <b>Save stand</b>.`)
     + step(4, 'Add photos and a video', `Under Photos, tap <b>📷 Take</b> to use your camera, <b>🖼 Choose</b> to pick from your phone, or <b>📋 Paste</b> to paste a photo you've copied. Up to 12; tap <b>Main</b> on the one you want first. A short walkaround video is optional. Use only photos you have permission to use.`)
     + step(5, 'Write the link to the stand', `On the stand, tap <b>📋 Copy tag link</b>. Open the free <b>NFC Tools</b> app → <b>Write</b> → <b>Add a record</b> → <b>URL</b> → paste → save the record → hold the stand to your phone → <b>Write</b>.`)
     + step(6, 'Test it', `Tap the stand with your phone. Want to look without counting a tap? Add <b>&amp;preview=1</b> to the end of the link; nothing is saved in preview.`))
@@ -959,6 +1121,7 @@ function helpHtml(){
   + sec('After the show', '',
       step('→', 'Follow up', `On ${link('Leads','leads')}, pick the show or stand. Tap <b>Text</b> and a ready message opens in your own Messages app; it's marked ✓ Texted. Tap <b>Download CSV</b> to put the list in your CRM.`)
     + step('→', 'See which RVs pulled people in', `Each stand shows <b>taps</b> (times opened), <b>people</b> (phones that saved it), <b>♥</b> (people who marked it a favorite) and <b>leads</b>. Lots of ♥ but few leads usually means the price needs work.`)
+    + step('→', 'When an RV sells', `On the ${link('Stands','stands')} tab, tap <b>💰 Mark as Sold</b>. Pick the lead who bought it (or “not on my list”), then put the next RV on the stand or turn it off. The ${link('Models','models')} tab shows taps, leads and sales for each model, so you can see which models people look at and which ones sell.`)
     + step('→', 'Move a stand to another RV', `Edit the stand and change the RV, photos and price. The next tap shows the new unit, so there's no need to rewrite the tag.`))
   + `<div class="card small muted" style="text-align:center">Questions? Email <a href="mailto:info@rvnfc.com" style="font-weight:700">info@rvnfc.com</a></div>`;
 }

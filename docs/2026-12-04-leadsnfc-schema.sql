@@ -210,3 +210,13 @@ where not exists (select 1 from public.leads_industries);
 -- Logs a lead with no form ONLY if this phone already opted in with the same
 -- business; returns 'new_business' otherwise. Granted to anon.
 -- create or replace function public.leads_submit_known(p_token text, p_phone text, p_name text default '') returns text ...
+
+-- Dec 7 2026 (migration rvnfc_models_and_sales): RV model per stand and sales.
+-- leads_stands: rv_year, rv_make, rv_model, rv_floorplan, rv_type, unit_since
+--   (when the current RV went on the stand). leads_leads: rv_year/make/model/
+--   floorplan, copied from the stand on insert (trigger leads_lead_rv).
+-- leads_taps: one row per counted tap with the RV on the stand at that moment
+--   (trigger leads_log_tap, after update of tap_count; errors swallowed so a
+--   tap never fails). Owner select only.
+-- leads_sales: Mark as Sold snapshot (unit, price, buyer lead, taps, leads,
+--   listed_at). Owner full access via RLS.
