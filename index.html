@@ -1123,6 +1123,13 @@ function helpHtml(){
     + step('→', 'See which RVs pulled people in', `Each stand shows <b>taps</b> (times opened), <b>people</b> (phones that saved it), <b>♥</b> (people who marked it a favorite) and <b>leads</b>. Lots of ♥ but few leads usually means the price needs work.`)
     + step('→', 'When an RV sells', `On the ${link('Stands','stands')} tab, tap <b>💰 Mark as Sold</b>. Pick the lead who bought it (or “not on my list”), then put the next RV on the stand or turn it off. The ${link('Reports','models')} tab shows taps, leads and sales for each model, so you can see which models people look at and which ones sell.`)
     + step('→', 'Move a stand to another RV', `Edit the stand and change the RV, photos and price. The next tap shows the new unit, so there's no need to rewrite the tag.`))
+  + sec('Reports', 'Which models people look at, and which ones sell.',
+      step('1', 'Add the model to every stand', `When you make or edit a stand, fill in the <b>Year, Make, Model</b> and <b>Model #</b>. Pick from the list when the model is already there, so it's spelled the same every time. Stands with no model aren't counted on ${link('Reports','models')}.`)
+    + step('2', 'Mark it sold when it sells', `Tap <b>💰 Mark as Sold</b> on the stand. That sale is added to the model's numbers, and the stand is ready for the next RV.`)
+    + step('3', 'Pick a time and a view', `Choose the last 30 days, 90 days, 12 months or all time. <b>By model #</b> shows each floorplan (Reflection 312BHTS). <b>By model</b> adds up all the floorplans (every Reflection).`)
+    + step('?', 'What the numbers mean', `<b>On lot</b>: stands showing that model now. <b>Taps</b>: times a stand with that model was opened. <b>Leads</b>: people who asked for info. <b>Sold</b>: units you marked sold. Under those: <b>taps per sale</b>, <b>leads per sale</b>, how many <b>days</b> it takes to sell on average, and the total sold.`)
+    + step('→', 'How to read them', `<b>Lots of taps, no sales</b>: people like it but something stops them. Check the price. <b>Few taps</b>: move it to a better spot, add better photos, or order fewer. <b>Sells in a few days</b>: order more of that model. <b>Many taps per sale</b>: worth a price drop or a better deal.`)
+    + step('✓', 'Your sales list', `Under the models is every sale, with who bought it. 🏆 means the buyer came from one of your stands. Marked one by mistake? Tap <b>Remove</b>.`))
   + `<div class="card small muted" style="text-align:center">Questions? Email <a href="mailto:info@rvnfc.com" style="font-weight:700">info@rvnfc.com</a></div>`;
 }
 function showsHtml(){
